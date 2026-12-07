@@ -2,6 +2,7 @@
 //! every path is worked out here, so the UI can never ask for an arbitrary delete.
 
 use crate::harness::{HarnessDef, LinkMode};
+use crate::ledger;
 use crate::linker;
 use crate::scanner::{kind_of, scan_dir, strip_verbatim, LinkKind};
 use sha2::{Digest, Sha256};
@@ -57,6 +58,44 @@ pub fn enable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<
         };
     }
     linker::link(skill_id, &dest, def.link_mode)
+}
+
+/// `enable`, then writes the deployment to the ledger. A corrupt ledger stops it before anything changes.
+pub fn enable_recorded(
+    defs: &[HarnessDef],
+    skill_id: &Path,
+    harness_id: &str,
+    ledger_path: &Path,
+) -> Result<LinkMode, String> {
+    let mut records = ledger::load(ledger_path)?;
+    let mode = enable(defs, skill_id, harness_id)?;
+    let dir = skills_dir(find(defs, harness_id)?)?;
+    let name = skill_id.file_name().ok_or_else(|| format!("{} is not a skill folder", skill_id.display()))?;
+    ledger::upsert(
+        &mut records,
+        ledger::Record {
+            skill_id: skill_id.to_string_lossy().into_owned(),
+            harness_id: harness_id.to_string(),
+            dest: dir.join(name).to_string_lossy().into_owned(),
+            mode,
+        },
+    );
+    ledger::save(ledger_path, &records).map_err(|e| format!("turned the skill on but could not record it: {e}"))?;
+    Ok(mode)
+}
+
+/// `disable`, then drops the matching ledger records. A refused disable leaves the ledger alone.
+pub fn disable_recorded(
+    defs: &[HarnessDef],
+    skill_id: &Path,
+    harness_id: &str,
+    ledger_path: &Path,
+) -> Result<usize, String> {
+    let mut records = ledger::load(ledger_path)?;
+    let removed = disable(defs, skill_id, harness_id)?;
+    ledger::remove_skill_in_harness(&mut records, &skill_id.to_string_lossy(), harness_id);
+    ledger::save(ledger_path, &records).map_err(|e| format!("turned the skill off but could not update the record: {e}"))?;
+    Ok(removed)
 }
 
 /// Removes every deployment of the skill from `harness_id`. Returns how many were removed.
@@ -221,6 +260,108 @@ mod tests {
         fs::create_dir_all(&not_a_skill).unwrap();
         assert!(enable(&defs, &not_a_skill, "claude-code").is_err());
         assert!(!dir_of(&defs, "claude-code").join("plain").exists());
+    }
+
+    // ---- recorded variants ----
+
+    use crate::ledger;
+
+    fn ledger_in(home: &TempDir) -> PathBuf {
+        home.path().join("appdata").join("deployments.json")
+    }
+
+    #[test]
+    fn enabling_records_where_the_deployment_came_from() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let lp = ledger_in(&home);
+        let used = enable_recorded(&defs, &skill, "claude-code", &lp).unwrap();
+        let records = ledger::load(&lp).unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].harness_id, "claude-code");
+        assert_eq!(records[0].mode, used);
+        assert!(ledger::same_path(&records[0].skill_id, &skill.to_string_lossy()));
+        assert!(ledger::same_path(&records[0].dest, &dir_of(&defs, "claude-code").join("alpha").to_string_lossy()));
+    }
+
+    #[test]
+    fn enabling_twice_keeps_one_record() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let lp = ledger_in(&home);
+        enable_recorded(&defs, &skill, "claude-code", &lp).unwrap();
+        enable_recorded(&defs, &skill, "claude-code", &lp).unwrap();
+        assert_eq!(ledger::load(&lp).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_deployment_made_outside_ferrule_is_adopted_when_enabled() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        linker::link(&skill, &dir_of(&defs, "claude-code").join("alpha"), LinkMode::Junction).unwrap();
+        let lp = ledger_in(&home);
+        enable_recorded(&defs, &skill, "claude-code", &lp).unwrap();
+        assert_eq!(ledger::load(&lp).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_failed_enable_records_nothing() {
+        let home = home_with(&[]); // codex not installed
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let lp = ledger_in(&home);
+        assert!(enable_recorded(&defs, &skill, "codex", &lp).is_err());
+        assert!(!lp.exists());
+    }
+
+    #[test]
+    fn a_corrupt_ledger_stops_enable_before_anything_is_created() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let lp = ledger_in(&home);
+        fs::create_dir_all(lp.parent().unwrap()).unwrap();
+        fs::write(&lp, "{ broken").unwrap();
+        assert!(enable_recorded(&defs, &skill, "claude-code", &lp).is_err());
+        assert!(!dir_of(&defs, "claude-code").join("alpha").exists());
+        assert_eq!(fs::read_to_string(&lp).unwrap(), "{ broken");
+    }
+
+    #[test]
+    fn disabling_forgets_the_record_for_that_harness_only() {
+        let home = home_with(&[".claude", ".codex"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let lp = ledger_in(&home);
+        enable_recorded(&defs, &skill, "claude-code", &lp).unwrap();
+        enable_recorded(&defs, &skill, "codex", &lp).unwrap();
+        disable_recorded(&defs, &skill, "claude-code", &lp).unwrap();
+        let records = ledger::load(&lp).unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].harness_id, "codex");
+    }
+
+    #[test]
+    fn a_refused_disable_leaves_the_ledger_alone() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let only = make_skill(&dir_of(&defs, "claude-code"), "alpha", "unique");
+        let lp = ledger_in(&home);
+        ledger::save(
+            &lp,
+            &[ledger::Record {
+                skill_id: only.to_string_lossy().into_owned(),
+                harness_id: "claude-code".into(),
+                dest: only.to_string_lossy().into_owned(),
+                mode: LinkMode::Copy,
+            }],
+        )
+        .unwrap();
+        assert!(disable_recorded(&defs, &only, "claude-code", &lp).is_err());
+        assert_eq!(ledger::load(&lp).unwrap().len(), 1);
     }
 
     // ---- disable ----

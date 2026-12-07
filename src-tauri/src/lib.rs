@@ -54,7 +54,7 @@ async fn enable_skill(skill_id: String, harness_id: String) -> Result<harness::L
     let home = home()?;
     tauri::async_runtime::spawn_blocking(move || {
         let (_, defs) = current(&home)?;
-        manage::enable(&defs, std::path::Path::new(&skill_id), &harness_id)
+        manage::enable_recorded(&defs, std::path::Path::new(&skill_id), &harness_id, &ledger::default_path(&home))
     })
     .await
     .map_err(|e| format!("enable failed: {e}"))?
@@ -66,16 +66,64 @@ async fn disable_skill(skill_id: String, harness_id: String) -> Result<usize, St
     let home = home()?;
     tauri::async_runtime::spawn_blocking(move || {
         let (_, defs) = current(&home)?;
-        manage::disable(&defs, std::path::Path::new(&skill_id), &harness_id)
+        manage::disable_recorded(&defs, std::path::Path::new(&skill_id), &harness_id, &ledger::default_path(&home))
     })
     .await
     .map_err(|e| format!("disable failed: {e}"))?
 }
 
+/// Compares every deployment Ferrule recorded with what is on disk. Read-only.
+#[tauri::command]
+async fn check_drift() -> Result<Vec<drift::DriftItem>, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, defs) = current(&home)?;
+        let records = ledger::load(&ledger::default_path(&home))?;
+        Ok(drift::check(&records, &defs))
+    })
+    .await
+    .map_err(|e| format!("drift check failed: {e}"))?
+}
+
+/// Repairs one drifted deployment, named by its path. Everything else is looked up here.
+#[tauri::command]
+async fn repair_drift(dest: String) -> Result<(), String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, defs) = current(&home)?;
+        let path = ledger::default_path(&home);
+        let mut records = ledger::load(&path)?;
+        drift::repair(&dest, &mut records, &defs)?;
+        ledger::save(&path, &records)
+    })
+    .await
+    .map_err(|e| format!("repair failed: {e}"))?
+}
+
+/// Stops tracking a deployment without touching any files.
+#[tauri::command]
+async fn forget_deployment(dest: String) -> Result<(), String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = ledger::default_path(&home);
+        let mut records = ledger::load(&path)?;
+        ledger::remove_dest(&mut records, &dest);
+        ledger::save(&path, &records)
+    })
+    .await
+    .map_err(|e| format!("forget failed: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, save_settings, enable_skill, disable_skill])
+        .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, save_settings,
+            enable_skill,
+            disable_skill,
+            check_drift,
+            repair_drift,
+            forget_deployment
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Ferrule");
 }

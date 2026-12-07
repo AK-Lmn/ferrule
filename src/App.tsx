@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DriftPanel } from "./components/DriftPanel";
 import { HarnessRail } from "./components/HarnessRail";
 import { SkillRow } from "./components/SkillRow";
 import { StatStrip } from "./components/StatStrip";
 import { duplicateGroupFor, filterSkills, libraryStats } from "./lib/library";
+import { checkDrift, forgetDeployment, repairDrift } from "./lib/drift";
 import { disableSkill, enableSkill, errorText } from "./lib/manage";
 import { scanHarnesses } from "./lib/scan";
-import type { HarnessInfo, ScanResult, Skill } from "./lib/types";
+import type { DriftItem, HarnessInfo, ScanResult, Skill } from "./lib/types";
 
 export default function App() {
   // The last good scan stays on screen while a rescan or a toggle runs, so the list never blanks.
@@ -14,6 +16,8 @@ export default function App() {
   const [scanError, setScanError] = useState<string | undefined>();
   const [actionError, setActionError] = useState<string | undefined>();
   const [busyKey, setBusyKey] = useState<string | undefined>();
+  const [drift, setDrift] = useState<DriftItem[]>([]);
+  const [driftBusy, setDriftBusy] = useState<string | undefined>();
   const [query, setQuery] = useState("");
   const [harnessId, setHarnessId] = useState<string | undefined>();
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
@@ -23,6 +27,13 @@ export default function App() {
     try {
       setScan(await scanHarnesses());
       setScanError(undefined);
+      // A failed drift check must not hide the library, so it reports through the action banner.
+      try {
+        setDrift(await checkDrift());
+      } catch (e) {
+        setDrift([]);
+        setActionError(`Could not check deployments: ${errorText(e)}`);
+      }
     } catch (e) {
       setScanError(errorText(e));
     } finally {
@@ -45,6 +56,23 @@ export default function App() {
         setActionError(`${skill.name} in ${harness.displayName}: ${errorText(e)}`);
       } finally {
         setBusyKey(undefined);
+        await rescan();
+      }
+    },
+    [rescan],
+  );
+
+  const fixDrift = useCallback(
+    async (item: DriftItem, what: "repair" | "forget") => {
+      setDriftBusy(item.dest);
+      setActionError(undefined);
+      try {
+        if (what === "repair") await repairDrift(item.dest);
+        else await forgetDeployment(item.dest);
+      } catch (e) {
+        setActionError(`${item.skillName} in ${item.harnessName}: ${errorText(e)}`);
+      } finally {
+        setDriftBusy(undefined);
         await rescan();
       }
     },
@@ -100,6 +128,12 @@ export default function App() {
       {scan && (
         <>
           <StatStrip {...libraryStats(scan)} />
+          <DriftPanel
+            items={drift}
+            busyDest={driftBusy}
+            onRepair={(item) => void fixDrift(item, "repair")}
+            onForget={(item) => void fixDrift(item, "forget")}
+          />
           {scan.problems.length > 0 && (
             <details className="border border-line bg-panel px-4 py-2 text-dim">
               <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[0.1em]">

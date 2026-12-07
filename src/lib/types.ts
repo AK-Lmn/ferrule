@@ -42,6 +42,22 @@ export interface DuplicateGroup {
   skillIds: string[];
 }
 
+export type DriftKind = "missing" | "broken" | "wrong-target" | "stale" | "moved" | "source-missing" | "replaced";
+
+export interface DriftItem {
+  dest: string;
+  skillId: string;
+  skillName: string;
+  harnessId: string;
+  harnessName: string;
+  mode: LinkMode;
+  kind: DriftKind;
+  detail: string;
+  repairable: boolean;
+  /** Repair overwrites files in the harness folder, so ask first. */
+  destructive: boolean;
+}
+
 export interface ScanResult {
   harnesses: HarnessInfo[];
   skills: Skill[];

@@ -249,5 +249,10 @@ Decisions made while building, so the design docs match the code.
 - **Toggles** (manage.rs): the UI names a skill and a harness; Rust works out every path. Turning off refuses when the harness folder holds the skill's only copy. A harness counts as installed only if its marker folder exists (.claude, .codex, .config/opencode, .gemini); Ferrule never creates that folder.
 - **Settings** (settings.rs): %APPDATA%\Ferrule\settings.json, holds shared folder, custom harness folders, link-mode overrides. Invalid settings are rejected and the old file stays.
 - **Copy-mode skills scan as separate skills.** The UI treats an identical copy in a harness as "on" by comparing content hashes.
-- **Still to build for v0.2:** a deployments ledger (so drift can compare each deployment with its recorded source), drift check and repair, per-harness mode conversion in the UI, install from folder, zip and GitHub link.
+- **Ledger** (ledger.rs): %APPDATA%\Ferrule\deployments.json, `{version, records}`. One record per deployment Ferrule made: skill, harness, destination, mode. Written only by the recorded toggles; a toggle loads the ledger first, so a corrupt file stops the action before any file changes. Paths compare ignoring case, slash direction and trailing slash.
+- **Drift** (drift.rs): compares the ledger with disk. Kinds: missing, broken, wrong-target, stale, moved, source-missing, replaced. Detection changes nothing.
+  - Repair relinks missing, broken and wrong-target links. A stale copy is refreshed through a temp sibling and swapped in, and the UI asks twice before it overwrites. A moved deployment is linked into the new folder; the old folder goes only if it is provably Ferrule's and unchanged.
+  - Source-missing and replaced have no repair. The user can Forget them, which drops the record and touches no files.
+  - The UI runs the check after every scan, toggle and repair. A failed check shows in the error banner and never hides the library.
+- **Still to build for v0.2:** per-harness mode conversion in the UI (the engine exists), install from folder, zip and GitHub link, a settings screen.
 - **Testing without touching real skills:** the release exe honours USERPROFILE, APPDATA and LOCALAPPDATA, so end-to-end tests run it against a throwaway fake home.
