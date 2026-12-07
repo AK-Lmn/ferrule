@@ -260,5 +260,12 @@ Decisions made while building, so the design docs match the code.
   - A copy with local edits is never replaced by a link, and the only copy is never converted. A failed link rolls back to the previous deployment.
   - A deployment made outside Ferrule is recorded the first time it is converted.
   - The UI offers a button only when exactly one deployment exists in that harness (`convertOption`).
-- **Still to build for v0.2:** a settings screen (shared folder, harness folders, per-harness default sync mode), install from folder, zip and GitHub link.
+- **Settings screen** (SettingsPanel.tsx, settings.ts, command `get_settings_view`): reached from the header. Edits the shared folder, each harness's skills folder, and each harness's sync mode.
+  - The backend returns the saved settings next to the built-in defaults, so the form shows effective values and saves only what differs. A blank folder or a path that matches the default (ignoring case and slashes) is not stored.
+  - Checks run in the form and again in `save_settings`: full paths only, known harnesses only, no two harnesses on one folder. Nothing is written while a check fails.
+  - A mode change applies to skills turned on afterwards. Existing deployments keep theirs; the row's To copy / To link switches one. A folder change shows up as a "Wrong folder" drift item that Repair moves.
+  - Setting Antigravity to a link shows a warning, because it ignores junctions.
+  - Leaving with unsaved edits asks twice. Saving triggers a rescan.
+  - The shared folder is stored but nothing reads it until install lands.
+- **Still to build for v0.2:** install from folder, zip and GitHub link.
 - **Testing without touching real skills:** the release exe honours USERPROFILE, APPDATA and LOCALAPPDATA, so end-to-end tests run it against a throwaway fake home.

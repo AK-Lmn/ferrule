@@ -66,3 +66,26 @@ export interface ScanResult {
   problems: string[];
   scanMs: number;
 }
+// Shapes returned by the Rust `get_settings_view` / accepted by `save_settings`.
+
+export interface Settings {
+  sharedDir: string;
+  /** Harness id -> custom skills folder. Only differences from the default are stored. */
+  harnessOverrides: Record<string, string>;
+  /** Harness id -> sync mode. Only differences from the default are stored. */
+  linkModeOverrides: Record<string, LinkMode>;
+}
+
+export interface HarnessSetting {
+  id: string;
+  displayName: string;
+  defaultSkillsDir: string | null;
+  defaultLinkMode: LinkMode;
+  note: string | null;
+}
+
+export interface SettingsView {
+  settings: Settings;
+  defaultSharedDir: string;
+  harnesses: HarnessSetting[];
+}

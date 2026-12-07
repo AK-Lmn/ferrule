@@ -62,7 +62,50 @@ fn validate(settings: &Settings, known_harnesses: &[&str]) -> Result<(), String>
             return Err(format!("unknown harness {id:?}"));
         }
     }
+    let dirs: Vec<(&String, &String)> = settings.harness_overrides.iter().collect();
+    for (i, (id_a, dir_a)) in dirs.iter().enumerate() {
+        for (id_b, dir_b) in &dirs[i + 1..] {
+            if crate::ledger::same_path(dir_a, dir_b) {
+                return Err(format!("{id_a} and {id_b} cannot use the same skills folder ({dir_a})"));
+            }
+        }
+    }
     Ok(())
+}
+
+/// One harness as the settings screen needs it: the built-in defaults, so the screen can tell
+/// an override from the default and offer to reset it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessSetting {
+    pub id: &'static str,
+    pub display_name: &'static str,
+    pub default_skills_dir: Option<String>,
+    pub default_link_mode: LinkMode,
+    pub note: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsView {
+    pub settings: Settings,
+    pub default_shared_dir: String,
+    pub harnesses: Vec<HarnessSetting>,
+}
+
+/// The saved settings next to the built-in defaults they replace.
+pub fn view(settings: Settings, home: &Path) -> SettingsView {
+    let harnesses = crate::harness::registry(home)
+        .into_iter()
+        .map(|d| HarnessSetting {
+            id: d.id,
+            display_name: d.display_name,
+            default_skills_dir: d.skills_dir.map(|p| p.to_string_lossy().into_owned()),
+            default_link_mode: d.link_mode,
+            note: d.note,
+        })
+        .collect();
+    SettingsView { settings, default_shared_dir: home.join(".skills").to_string_lossy().into_owned(), harnesses }
 }
 
 /// Checks `settings` and writes it atomically.
@@ -209,6 +252,60 @@ mod tests {
         assert!(v["sharedDir"].is_string());
         assert_eq!(v["linkModeOverrides"]["codex"], "copy");
         assert!(v["harnessOverrides"].is_object());
+    }
+
+    // ---- settings view ----
+
+    #[test]
+    fn the_view_lists_every_harness_with_its_built_in_defaults() {
+        let home = TempDir::new().unwrap();
+        let v = view(Settings::default(), home.path());
+        let ids: Vec<&str> = v.harnesses.iter().map(|h| h.id).collect();
+        assert_eq!(ids, ["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"]);
+        let claude = v.harnesses.iter().find(|h| h.id == "claude-code").unwrap();
+        assert_eq!(claude.default_skills_dir.as_deref(), Some(home.path().join(".claude").join("skills").to_str().unwrap()));
+        assert_eq!(claude.default_link_mode, LinkMode::Junction);
+        let agy = v.harnesses.iter().find(|h| h.id == "antigravity").unwrap();
+        assert_eq!(agy.default_link_mode, LinkMode::Copy);
+        let paseo = v.harnesses.iter().find(|h| h.id == "paseo").unwrap();
+        assert_eq!(paseo.default_skills_dir, None);
+        assert_eq!(v.default_shared_dir, home.path().join(".skills").to_string_lossy());
+    }
+
+    #[test]
+    fn overrides_do_not_change_the_defaults_the_view_reports() {
+        let home = TempDir::new().unwrap();
+        let mut s = Settings::default();
+        s.harness_overrides.insert("codex".into(), abs(&home, "my-codex"));
+        s.link_mode_overrides.insert("codex".into(), LinkMode::Copy);
+        let v = view(s.clone(), home.path());
+        assert_eq!(v.settings, s);
+        let codex = v.harnesses.iter().find(|h| h.id == "codex").unwrap();
+        assert_eq!(codex.default_skills_dir.as_deref(), Some(home.path().join(".codex").join("skills").to_str().unwrap()));
+        assert_eq!(codex.default_link_mode, LinkMode::Junction);
+    }
+
+    #[test]
+    fn the_view_serializes_in_camel_case() {
+        let home = TempDir::new().unwrap();
+        let v = serde_json::to_value(view(Settings::default(), home.path())).unwrap();
+        assert!(v["defaultSharedDir"].is_string());
+        assert!(v["settings"]["sharedDir"].is_string());
+        let first = &v["harnesses"][0];
+        assert!(first["displayName"].is_string());
+        assert!(first["defaultSkillsDir"].is_string());
+        assert_eq!(first["defaultLinkMode"], "junction");
+    }
+
+    #[test]
+    fn two_harnesses_cannot_share_one_folder() {
+        let t = TempDir::new().unwrap();
+        let mut s = valid(&t);
+        s.harness_overrides.insert("codex".into(), abs(&t, "same"));
+        s.harness_overrides.insert("opencode".into(), abs(&t, "same").to_uppercase() + "/");
+        let err = save(&t.path().join("settings.json"), &s, IDS).unwrap_err();
+        assert!(err.contains("codex") && err.contains("opencode"), "got: {err}");
+        assert!(!t.path().join("settings.json").exists());
     }
 
     #[test]

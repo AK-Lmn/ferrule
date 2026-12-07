@@ -40,6 +40,14 @@ async fn get_settings() -> Result<Settings, String> {
     settings::load(&settings::default_path(&home), &home)
 }
 
+/// Saved settings plus the built-in defaults, for the settings screen.
+#[tauri::command]
+async fn get_settings_view() -> Result<settings::SettingsView, String> {
+    let home = home()?;
+    let saved = settings::load(&settings::default_path(&home), &home)?;
+    Ok(settings::view(saved, &home))
+}
+
 #[tauri::command]
 async fn save_settings(settings: Settings) -> Result<(), String> {
     let home = home()?;
@@ -130,7 +138,7 @@ async fn forget_deployment(dest: String) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, save_settings,
+        .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, get_settings_view, save_settings,
             enable_skill,
             disable_skill,
             convert_skill,

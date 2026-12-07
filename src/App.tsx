@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DriftPanel } from "./components/DriftPanel";
 import { HarnessRail } from "./components/HarnessRail";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { SkillRow } from "./components/SkillRow";
 import { StatStrip } from "./components/StatStrip";
 import { duplicateGroupFor, filterSkills, libraryStats } from "./lib/library";
@@ -18,6 +19,7 @@ export default function App() {
   const [busyKey, setBusyKey] = useState<string | undefined>();
   const [drift, setDrift] = useState<DriftItem[]>([]);
   const [driftBusy, setDriftBusy] = useState<string | undefined>();
+  const [showSettings, setShowSettings] = useState(false);
   const [query, setQuery] = useState("");
   const [harnessId, setHarnessId] = useState<string | undefined>();
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
@@ -104,28 +106,44 @@ export default function App() {
   return (
     <div className="mx-auto flex h-full max-w-6xl flex-col gap-4 p-5">
       <header className="flex items-baseline justify-between">
-        <h1 className="font-mono text-sm uppercase tracking-[0.2em]">Ferrule</h1>
+        <h1 className="font-mono text-sm uppercase tracking-[0.2em]">
+          Ferrule{showSettings && <span className="text-dim"> / Settings</span>}
+        </h1>
         <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.1em] text-dim">
-          {scan && <span>Scanned in {scan.scanMs} ms</span>}
-          <button
-            type="button"
-            onClick={() => void rescan()}
-            disabled={scanning || busyKey !== undefined}
-            className="border border-line px-3 py-1 text-text hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40"
-          >
-            {scanning ? "Scanning" : "Rescan"}
-          </button>
+          {scan && !showSettings && <span>Scanned in {scan.scanMs} ms</span>}
+          {!showSettings && (
+            <>
+              <button
+                type="button"
+                onClick={() => void rescan()}
+                disabled={scanning || busyKey !== undefined}
+                className="border border-line px-3 py-1 text-text hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40"
+              >
+                {scanning ? "Scanning" : "Rescan"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSettings(true)}
+                disabled={busyKey !== undefined || driftBusy !== undefined}
+                className="border border-line px-3 py-1 text-text hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40"
+              >
+                Settings
+              </button>
+            </>
+          )}
         </div>
       </header>
 
-      {scanError && (
+      {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} onSaved={() => void rescan()} />}
+
+      {!showSettings && scanError && (
         <div role="alert" className="border border-signal bg-panel p-4">
           <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Scan failed</p>
           <p className="mt-1 text-dim">{scanError}</p>
         </div>
       )}
 
-      {actionError && (
+      {!showSettings && actionError && (
         <div role="alert" className="flex items-start justify-between gap-4 border border-signal bg-panel p-4">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Could not change that</p>
@@ -141,7 +159,7 @@ export default function App() {
         </div>
       )}
 
-      {scan && (
+      {scan && !showSettings && (
         <>
           <StatStrip {...libraryStats(scan)} />
           <DriftPanel
@@ -207,7 +225,7 @@ export default function App() {
         </>
       )}
 
-      {scanning && !scan && <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-dim">Scanning harness folders…</p>}
+      {scanning && !scan && !showSettings && <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-dim">Scanning harness folders…</p>}
     </div>
   );
 }
