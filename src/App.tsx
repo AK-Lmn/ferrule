@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DriftPanel } from "./components/DriftPanel";
 import { HarnessRail } from "./components/HarnessRail";
+import { InstallPanel } from "./components/InstallPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { SkillRow } from "./components/SkillRow";
 import { StatStrip } from "./components/StatStrip";
@@ -20,6 +21,8 @@ export default function App() {
   const [drift, setDrift] = useState<DriftItem[]>([]);
   const [driftBusy, setDriftBusy] = useState<string | undefined>();
   const [showSettings, setShowSettings] = useState(false);
+  const [showInstall, setShowInstall] = useState(false);
+  const overlay = showSettings || showInstall;
   const [query, setQuery] = useState("");
   const [harnessId, setHarnessId] = useState<string | undefined>();
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
@@ -107,11 +110,13 @@ export default function App() {
     <div className="mx-auto flex h-full max-w-6xl flex-col gap-4 p-5">
       <header className="flex items-baseline justify-between">
         <h1 className="font-mono text-sm uppercase tracking-[0.2em]">
-          Ferrule{showSettings && <span className="text-dim"> / Settings</span>}
+          Ferrule
+          {showSettings && <span className="text-dim"> / Settings</span>}
+          {showInstall && <span className="text-dim"> / Install</span>}
         </h1>
         <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.1em] text-dim">
-          {scan && !showSettings && <span>Scanned in {scan.scanMs} ms</span>}
-          {!showSettings && (
+          {scan && !overlay && <span>Scanned in {scan.scanMs} ms</span>}
+          {!overlay && (
             <>
               <button
                 type="button"
@@ -120,6 +125,14 @@ export default function App() {
                 className="border border-line px-3 py-1 text-text hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40"
               >
                 {scanning ? "Scanning" : "Rescan"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowInstall(true)}
+                disabled={!scan || busyKey !== undefined || driftBusy !== undefined}
+                className="border border-line px-3 py-1 text-text hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40"
+              >
+                Install
               </button>
               <button
                 type="button"
@@ -135,15 +148,18 @@ export default function App() {
       </header>
 
       {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} onSaved={() => void rescan()} />}
+      {showInstall && scan && (
+        <InstallPanel harnesses={scan.harnesses} onClose={() => setShowInstall(false)} onInstalled={() => void rescan()} />
+      )}
 
-      {!showSettings && scanError && (
+      {!overlay && scanError && (
         <div role="alert" className="border border-signal bg-panel p-4">
           <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Scan failed</p>
           <p className="mt-1 text-dim">{scanError}</p>
         </div>
       )}
 
-      {!showSettings && actionError && (
+      {!overlay && actionError && (
         <div role="alert" className="flex items-start justify-between gap-4 border border-signal bg-panel p-4">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Could not change that</p>
@@ -159,7 +175,7 @@ export default function App() {
         </div>
       )}
 
-      {scan && !showSettings && (
+      {scan && !overlay && (
         <>
           <StatStrip {...libraryStats(scan)} />
           <DriftPanel
@@ -225,7 +241,7 @@ export default function App() {
         </>
       )}
 
-      {scanning && !scan && !showSettings && <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-dim">Scanning harness folders…</p>}
+      {scanning && !scan && !overlay && <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-dim">Scanning harness folders…</p>}
     </div>
   );
 }

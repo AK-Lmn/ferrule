@@ -89,3 +89,44 @@ export interface SettingsView {
   defaultSharedDir: string;
   harnesses: HarnessSetting[];
 }
+
+// Shapes returned by the Rust `preview_install` / `install_skill` commands.
+
+export type SharedStatus = "fresh" | "installed" | "conflict";
+
+export interface PreviewSkill {
+  /** Folder inside the repo. Empty for a skill at the repo root. */
+  subpath: string;
+  /** Folder name it will have in the shared folder. */
+  folder: string;
+  name: string;
+  description: string;
+  status: SharedStatus;
+}
+
+export interface Preview {
+  /** `owner/repo`. */
+  source: string;
+  skills: PreviewSkill[];
+}
+
+export interface InstallRequest {
+  input: string;
+  subpath?: string;
+  folderName?: string;
+  harnessIds: string[];
+}
+
+export interface HarnessOutcome {
+  harnessId: string;
+  ok: boolean;
+  error: string | null;
+}
+
+export interface InstallResult {
+  skillId: string;
+  name: string;
+  folder: string;
+  alreadyInstalled: boolean;
+  harnesses: HarnessOutcome[];
+}

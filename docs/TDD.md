@@ -267,5 +267,14 @@ Decisions made while building, so the design docs match the code.
   - Setting Antigravity to a link shows a warning, because it ignores junctions.
   - Leaving with unsaved edits asks twice. Saving triggers a rescan.
   - The shared folder is stored but nothing reads it until install lands.
-- **Still to build for v0.2:** install from folder, zip and GitHub link.
+- **Install from a GitHub link** (installer.rs, sources.rs, InstallPanel.tsx; commands `preview_install`, `install_skill`): header Install button, paste a link, Look up, pick a skill, tick harnesses, Install.
+  - Accepted links: `https://github.com/owner/repo`, `/tree/<branch>/<folder>`, `/blob/<branch>/<folder>/SKILL.md`, `owner/repo`, `owner/repo@skill`. Anything else is refused with a reason. A branch name with a slash is not supported; paste the repo link and pick from the list.
+  - Download is `git clone --depth 1` into a temp folder, then the `.git` folder is dropped. The git on PATH is used, so a private repo works when Git has saved credentials; prompts are switched off so it can never hang. Git may use only https (or `file` in tests), symlinks are not created, and line endings are kept as committed. Timeout is 2 minutes. The temp folder is removed on every path.
+  - A repo with several skills lists them and installs only the one picked. Nested folders inside a skill are part of it. Searching goes 5 folders deep and skips `.git` and `node_modules`.
+  - The whole skill folder is copied, so `tools/`, references and scripts come along. Limit is 2000 files or 50 MB. The copy is staged next to its destination and renamed, so a failure leaves nothing half-installed.
+  - A different skill already under that folder name is never overwritten; the form asks for another name (`name-2` is offered). Installing the same skill again changes nothing and still links any newly ticked harness.
+  - At least one harness must be ticked, or the skill would not appear anywhere. A harness that cannot take it (not installed, unknown) is listed in the result while the shared copy and the other harnesses stand. The shared `.agents` folder is selectable but starts unticked.
+  - Source link, install time and SKILL.md hash go to `%APPDATA%\Ferrule\sources.json`, never into the skill folder. Nothing reads that file yet; duplicate detection by source is later work.
+  - Nothing from the skill is run at any point.
+- **Still to build for v0.2:** install from a local folder or a zip / `.skill` archive.
 - **Testing without touching real skills:** the release exe honours USERPROFILE, APPDATA and LOCALAPPDATA, so end-to-end tests run it against a throwaway fake home.

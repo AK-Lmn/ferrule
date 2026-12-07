@@ -21,7 +21,7 @@ fn skills_dir<'a>(def: &'a HarnessDef) -> Result<&'a PathBuf, String> {
 }
 
 /// sha256 of SKILL.md as lowercase hex, the same value the scanner records.
-fn skill_md_hash(skill: &Path) -> Result<String, String> {
+pub(crate) fn skill_md_hash(skill: &Path) -> Result<String, String> {
     let bytes = fs::read(skill.join("SKILL.md")).map_err(|e| format!("cannot read {}: {e}", skill.display()))?;
     Ok(Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect())
 }

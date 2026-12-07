@@ -1,5 +1,6 @@
 pub mod drift;
 pub mod harness;
+pub mod installer;
 pub mod ledger;
 pub mod library;
 pub mod linker;
@@ -7,6 +8,7 @@ pub mod manage;
 pub mod scan;
 pub mod settings;
 pub mod scanner;
+pub mod sources;
 
 use settings::Settings;
 use std::path::PathBuf;
@@ -93,6 +95,37 @@ async fn convert_skill(skill_id: String, harness_id: String, to: harness::LinkMo
     .map_err(|e| format!("convert failed: {e}"))?
 }
 
+/// Looks up the skills behind a GitHub link without installing anything.
+#[tauri::command]
+async fn preview_install(input: String) -> Result<installer::Preview, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (settings, _) = current(&home)?;
+        installer::preview(&installer::Fetch::github(), &input, std::path::Path::new(&settings.shared_dir))
+    })
+    .await
+    .map_err(|e| format!("lookup failed: {e}"))?
+}
+
+/// Installs one skill from a GitHub link into the shared folder and links it into the chosen harnesses.
+#[tauri::command]
+async fn install_skill(request: installer::InstallRequest) -> Result<installer::InstallResult, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (settings, defs) = current(&home)?;
+        let ledger_path = ledger::default_path(&home);
+        let sources_path = sources::default_path(&home);
+        let paths = installer::Paths {
+            shared_dir: std::path::Path::new(&settings.shared_dir),
+            ledger: &ledger_path,
+            sources: &sources_path,
+        };
+        installer::install(&installer::Fetch::github(), &defs, &request, &paths)
+    })
+    .await
+    .map_err(|e| format!("install failed: {e}"))?
+}
+
 /// Compares every deployment Ferrule recorded with what is on disk. Read-only.
 #[tauri::command]
 async fn check_drift() -> Result<Vec<drift::DriftItem>, String> {
@@ -142,6 +175,8 @@ pub fn run() {
             enable_skill,
             disable_skill,
             convert_skill,
+            preview_install,
+            install_skill,
             check_drift,
             repair_drift,
             forget_deployment
