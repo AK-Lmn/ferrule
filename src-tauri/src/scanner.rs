@@ -176,6 +176,12 @@ pub fn scan_dir(dir: &Path) -> io::Result<DirScan> {
     Ok(scan)
 }
 
+/// What kind of entry `path` is, without following it.
+pub fn kind_of(path: &Path) -> io::Result<LinkKind> {
+    let meta = fs::symlink_metadata(path)?;
+    Ok(link_kind(&meta, path))
+}
+
 fn link_kind(meta: &fs::Metadata, path: &Path) -> LinkKind {
     #[cfg(windows)]
     {
@@ -255,7 +261,7 @@ fn kind_label(kind: LinkKind) -> &'static str {
 }
 
 /// `canonicalize` on Windows returns `\\?\C:\...`; drop the prefix so paths compare and display normally.
-fn strip_verbatim(p: PathBuf) -> PathBuf {
+pub(crate) fn strip_verbatim(p: PathBuf) -> PathBuf {
     let s = p.to_string_lossy();
     match s.strip_prefix(r"\\?\") {
         Some(rest) if !rest.starts_with("UNC\\") => PathBuf::from(rest),

@@ -1,5 +1,6 @@
 pub mod harness;
 pub mod library;
+pub mod linker;
 pub mod scan;
 pub mod scanner;
 
