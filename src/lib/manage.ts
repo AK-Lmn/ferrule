@@ -18,6 +18,11 @@ export function disableSkill(skillId: string, harnessId: string): Promise<number
   return call<number>("disable_skill", { skillId, harnessId });
 }
 
+/** Switch a skill's deployment in one harness between a link and a real copy. Resolves with the mode now in use. */
+export function convertSkill(skillId: string, harnessId: string, to: LinkMode): Promise<LinkMode> {
+  return call<LinkMode>("convert_skill", { skillId, harnessId, to });
+}
+
 /** Tauri rejects with a plain string; browsers reject with Error. */
 export function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);

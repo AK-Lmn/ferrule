@@ -5,9 +5,9 @@ import { SkillRow } from "./components/SkillRow";
 import { StatStrip } from "./components/StatStrip";
 import { duplicateGroupFor, filterSkills, libraryStats } from "./lib/library";
 import { checkDrift, forgetDeployment, repairDrift } from "./lib/drift";
-import { disableSkill, enableSkill, errorText } from "./lib/manage";
+import { convertSkill, disableSkill, enableSkill, errorText } from "./lib/manage";
 import { scanHarnesses } from "./lib/scan";
-import type { DriftItem, HarnessInfo, ScanResult, Skill } from "./lib/types";
+import type { DriftItem, HarnessInfo, LinkMode, ScanResult, Skill } from "./lib/types";
 
 export default function App() {
   // The last good scan stays on screen while a rescan or a toggle runs, so the list never blanks.
@@ -52,6 +52,22 @@ export default function App() {
       try {
         if (turnOn) await enableSkill(skill.id, harness.id);
         else await disableSkill(skill.id, harness.id);
+      } catch (e) {
+        setActionError(`${skill.name} in ${harness.displayName}: ${errorText(e)}`);
+      } finally {
+        setBusyKey(undefined);
+        await rescan();
+      }
+    },
+    [rescan],
+  );
+
+  const convert = useCallback(
+    async (skill: Skill, harness: HarnessInfo, to: LinkMode) => {
+      setBusyKey(`${skill.id}|${harness.id}`);
+      setActionError(undefined);
+      try {
+        await convertSkill(skill.id, harness.id, to);
       } catch (e) {
         setActionError(`${skill.name} in ${harness.displayName}: ${errorText(e)}`);
       } finally {
@@ -181,6 +197,7 @@ export default function App() {
                       duplicate={duplicateGroupFor(s.id, scan.duplicates)}
                       busyKey={busyKey}
                       onToggle={(skill, harness, on) => void toggle(skill, harness, on)}
+                      onConvert={(skill, harness, to) => void convert(skill, harness, to)}
                     />
                   ))}
                 </ul>

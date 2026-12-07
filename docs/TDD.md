@@ -254,5 +254,11 @@ Decisions made while building, so the design docs match the code.
   - Repair relinks missing, broken and wrong-target links. A stale copy is refreshed through a temp sibling and swapped in, and the UI asks twice before it overwrites. A moved deployment is linked into the new folder; the old folder goes only if it is provably Ferrule's and unchanged.
   - Source-missing and replaced have no repair. The user can Forget them, which drops the record and touches no files.
   - The UI runs the check after every scan, toggle and repair. A failed check shows in the error banner and never hides the library.
-- **Still to build for v0.2:** per-harness mode conversion in the UI (the engine exists), install from folder, zip and GitHub link, a settings screen.
+- **Mode conversion** (manage.rs `convert`, `convert_recorded`, command `convert_skill`): a row's "To copy" / "To link" button switches one deployment between a link and a real copy, then updates the ledger. Rules:
+  - The deployment is found the same way turning off finds it (shared `locate`), so a hand-renamed link or an identical copy works.
+  - A harness set to real copies (Antigravity by default) refuses a link, so its skills never get a button for it. Changing that harness's mode belongs in settings.
+  - A copy with local edits is never replaced by a link, and the only copy is never converted. A failed link rolls back to the previous deployment.
+  - A deployment made outside Ferrule is recorded the first time it is converted.
+  - The UI offers a button only when exactly one deployment exists in that harness (`convertOption`).
+- **Still to build for v0.2:** a settings screen (shared folder, harness folders, per-harness default sync mode), install from folder, zip and GitHub link.
 - **Testing without touching real skills:** the release exe honours USERPROFILE, APPDATA and LOCALAPPDATA, so end-to-end tests run it against a throwaway fake home.

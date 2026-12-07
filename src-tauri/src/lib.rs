@@ -72,6 +72,19 @@ async fn disable_skill(skill_id: String, harness_id: String) -> Result<usize, St
     .map_err(|e| format!("disable failed: {e}"))?
 }
 
+/// Switches a skill's deployment in one harness between a link and a real copy.
+/// Returns the mode in use afterwards.
+#[tauri::command]
+async fn convert_skill(skill_id: String, harness_id: String, to: harness::LinkMode) -> Result<harness::LinkMode, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, defs) = current(&home)?;
+        manage::convert_recorded(&defs, std::path::Path::new(&skill_id), &harness_id, to, &ledger::default_path(&home))
+    })
+    .await
+    .map_err(|e| format!("convert failed: {e}"))?
+}
+
 /// Compares every deployment Ferrule recorded with what is on disk. Read-only.
 #[tauri::command]
 async fn check_drift() -> Result<Vec<drift::DriftItem>, String> {
@@ -120,6 +133,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, save_settings,
             enable_skill,
             disable_skill,
+            convert_skill,
             check_drift,
             repair_drift,
             forget_deployment

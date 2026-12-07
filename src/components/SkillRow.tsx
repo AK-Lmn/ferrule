@@ -1,6 +1,6 @@
 import { skillState } from "../lib/library";
-import { toggleState, type ToggleState } from "../lib/toggle";
-import type { DuplicateGroup, HarnessInfo, Skill } from "../lib/types";
+import { convertOption, toggleState, type ConvertOption, type ToggleState } from "../lib/toggle";
+import type { DuplicateGroup, HarnessInfo, LinkMode, Skill } from "../lib/types";
 
 interface Props {
   skill: Skill;
@@ -10,7 +10,13 @@ interface Props {
   /** `skillId|harnessId` of the toggle currently working, if any. */
   busyKey: string | undefined;
   onToggle: (skill: Skill, harness: HarnessInfo, turnOn: boolean) => void;
+  onConvert: (skill: Skill, harness: HarnessInfo, to: LinkMode) => void;
 }
+
+const convertTitle = (option: ConvertOption, harness: HarnessInfo): string =>
+  option.to === "copy"
+    ? `Replace the link in ${harness.displayName} with a real copy. Edits to the shared skill will no longer reach it until you refresh the copy.`
+    : `Replace the copy in ${harness.displayName} with a ${option.to}, so it always matches the shared skill.`;
 
 const chipTitle = (state: ToggleState, harness: HarnessInfo): string => {
   switch (state) {
@@ -33,7 +39,7 @@ const chipClass = (state: ToggleState) =>
     state === "home" ? "border-line text-text" : "",
   ].join(" ");
 
-export function SkillRow({ skill, allSkills, harnesses, duplicate, busyKey, onToggle }: Props) {
+export function SkillRow({ skill, allSkills, harnesses, duplicate, busyKey, onToggle, onConvert }: Props) {
   const invisible = skillState(skill) === "invisible";
   const legacy = skill.deployments.filter((d) => d.legacy);
   const name = (id: string) => harnesses.find((h) => h.id === id)?.displayName ?? id;
@@ -67,8 +73,9 @@ export function SkillRow({ skill, allSkills, harnesses, duplicate, busyKey, onTo
           const state = toggleState(skill, h, allSkills);
           if (state === "unavailable") return null;
           const busy = busyKey === `${skill.id}|${h.id}`;
+          const option = convertOption(skill, h, allSkills);
           return (
-            <li key={h.id}>
+            <li key={h.id} className="flex">
               <button
                 type="button"
                 aria-pressed={state === "on" || state === "home"}
@@ -79,6 +86,18 @@ export function SkillRow({ skill, allSkills, harnesses, duplicate, busyKey, onTo
               >
                 {h.displayName}
               </button>
+              {option && (
+                <button
+                  type="button"
+                  disabled={busyKey !== undefined}
+                  title={convertTitle(option, h)}
+                  aria-label={`${option.label} in ${h.displayName}`}
+                  onClick={() => onConvert(skill, h, option.to)}
+                  className="-ml-px border border-line px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-dim hover:border-text hover:text-text focus-visible:outline-1 focus-visible:outline-text disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {option.label}
+                </button>
+              )}
             </li>
           );
         })}

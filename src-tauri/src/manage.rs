@@ -98,10 +98,10 @@ pub fn disable_recorded(
     Ok(removed)
 }
 
-/// Removes every deployment of the skill from `harness_id`. Returns how many were removed.
-/// Refuses when the harness folder holds the skill's only copy.
-pub fn disable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<usize, String> {
-    let def = find(defs, harness_id)?;
+/// Every deployment of the skill in `harness_id`, plus the skill's real folder: links that
+/// resolve to it and identical copies. Refuses when the harness folder holds the skill's only
+/// copy or a copy that differs from the shared skill.
+fn locate(def: &HarnessDef, skill_id: &Path) -> Result<(PathBuf, Vec<PathBuf>), String> {
     let dir = skills_dir(def)?;
     let not_deployed = || format!("that skill is not deployed in {}", def.display_name);
 
@@ -130,8 +130,8 @@ pub fn disable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result
             match linker::tree_hash(&e.real_path) {
                 Ok(t) if t == tree => victims.push(e.path.clone()),
                 _ => {
-                    return Err(format!(
-                        "the copy at {} differs from the shared skill (local edits?). Not removing it.",
+    return Err(format!(
+                        "the copy at {} differs from the shared skill (local edits?). Leaving it alone.",
                         e.path.display()
                     ))
                 }
@@ -141,10 +141,63 @@ pub fn disable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result
     if victims.is_empty() {
         return Err(not_deployed());
     }
+    Ok((real, victims))
+}
+
+/// Removes every deployment of the skill from `harness_id`. Returns how many were removed.
+/// Refuses when the harness folder holds the skill's only copy.
+pub fn disable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<usize, String> {
+    let (_, victims) = locate(find(defs, harness_id)?, skill_id)?;
     for v in &victims {
         linker::unlink(v)?;
     }
     Ok(victims.len())
+}
+
+/// Switches the skill's deployment in `harness_id` between a link and a real copy. Returns the
+/// mode in use afterwards. A harness set to real copies refuses a link; change its mode first.
+pub fn convert(defs: &[HarnessDef], skill_id: &Path, harness_id: &str, to: LinkMode) -> Result<LinkMode, String> {
+    let def = find(defs, harness_id)?;
+    if to != LinkMode::Copy && def.link_mode == LinkMode::Copy {
+        return Err(format!(
+            "{} needs real copies, so its skills cannot be links. Change its sync mode first.",
+            def.display_name
+        ));
+    }
+    let (real, victims) = locate(def, skill_id)?;
+    match victims.as_slice() {
+        [dest] => linker::convert(&real, dest, to),
+        _ => Err(format!(
+            "{} holds {} deployments of that skill. Remove the extras first.",
+            def.display_name,
+            victims.len()
+        )),
+    }
+}
+
+/// `convert`, then records the new mode. A corrupt ledger stops it before anything changes.
+pub fn convert_recorded(
+    defs: &[HarnessDef],
+    skill_id: &Path,
+    harness_id: &str,
+    to: LinkMode,
+    ledger_path: &Path,
+) -> Result<LinkMode, String> {
+    let mut records = ledger::load(ledger_path)?;
+    let def = find(defs, harness_id)?;
+    let (real, victims) = locate(def, skill_id)?;
+    let mode = convert(defs, skill_id, harness_id, to)?;
+    ledger::upsert(
+        &mut records,
+        ledger::Record {
+            skill_id: real.to_string_lossy().into_owned(),
+            harness_id: harness_id.to_string(),
+            dest: victims[0].to_string_lossy().into_owned(),
+            mode,
+        },
+    );
+    ledger::save(ledger_path, &records).map_err(|e| format!("changed the mode but could not record it: {e}"))?;
+    Ok(mode)
 }
 
 #[cfg(test)]
@@ -362,6 +415,161 @@ mod tests {
         .unwrap();
         assert!(disable_recorded(&defs, &only, "claude-code", &lp).is_err());
         assert_eq!(ledger::load(&lp).unwrap().len(), 1);
+    }
+
+    // ---- convert ----
+
+    #[test]
+    fn a_link_becomes_a_real_copy_and_the_source_is_untouched() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        enable(&defs, &skill, "claude-code").unwrap();
+        assert_eq!(convert(&defs, &skill, "claude-code", LinkMode::Copy), Ok(LinkMode::Copy));
+        let dest = dir_of(&defs, "claude-code").join("alpha");
+        assert_eq!(kind_of(&dest).unwrap(), LinkKind::Folder);
+        assert_eq!(linker::tree_hash(&dest).unwrap(), linker::tree_hash(&skill).unwrap());
+        assert!(skill.join("tools/run.py").is_file());
+    }
+
+    #[test]
+    fn a_copy_becomes_a_junction() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        linker::link(&skill, &dir_of(&defs, "claude-code").join("alpha"), LinkMode::Copy).unwrap();
+        assert_eq!(convert(&defs, &skill, "claude-code", LinkMode::Junction), Ok(LinkMode::Junction));
+        assert_eq!(kind_of(&dir_of(&defs, "claude-code").join("alpha")).unwrap(), LinkKind::Junction);
+    }
+
+    #[test]
+    fn converting_to_the_mode_it_already_has_changes_nothing() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        enable(&defs, &skill, "claude-code").unwrap();
+        assert_eq!(convert(&defs, &skill, "claude-code", LinkMode::Junction), Ok(LinkMode::Junction));
+        assert_eq!(kind_of(&dir_of(&defs, "claude-code").join("alpha")).unwrap(), LinkKind::Junction);
+    }
+
+    #[test]
+    fn a_harness_that_needs_copies_refuses_a_link_and_keeps_the_copy() {
+        let home = home_with(&[".gemini"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        enable(&defs, &skill, "antigravity").unwrap();
+        let err = convert(&defs, &skill, "antigravity", LinkMode::Junction).unwrap_err();
+        assert!(err.to_lowercase().contains("copies"), "got: {err}");
+        let dest = dir_of(&defs, "antigravity").join("alpha");
+        assert_eq!(kind_of(&dest).unwrap(), LinkKind::Folder);
+        assert!(dest.join("SKILL.md").is_file());
+    }
+
+    #[test]
+    fn a_locally_edited_copy_is_not_replaced_by_a_link() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let dest = dir_of(&defs, "claude-code").join("alpha");
+        linker::link(&skill, &dest, LinkMode::Copy).unwrap();
+        fs::write(dest.join("tools/run.py"), "my edit\n").unwrap();
+        assert!(convert(&defs, &skill, "claude-code", LinkMode::Junction).is_err());
+        assert_eq!(fs::read_to_string(dest.join("tools/run.py")).unwrap(), "my edit\n");
+        assert_eq!(kind_of(&dest).unwrap(), LinkKind::Folder);
+    }
+
+    #[test]
+    fn the_only_copy_is_never_converted() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let only = make_skill(&dir_of(&defs, "claude-code"), "alpha", "unique work");
+        let err = convert(&defs, &only, "claude-code", LinkMode::Junction).unwrap_err();
+        assert!(err.contains("only copy"), "got: {err}");
+        assert!(only.join("SKILL.md").is_file());
+    }
+
+    #[test]
+    fn converting_something_that_is_not_deployed_is_an_error() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        assert!(convert(&defs, &skill, "claude-code", LinkMode::Copy).is_err());
+        assert!(!dir_of(&defs, "claude-code").join("alpha").exists());
+    }
+
+    #[test]
+    fn converting_finds_a_link_even_when_its_folder_name_differs() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let odd = dir_of(&defs, "claude-code").join("renamed-by-hand");
+        linker::link(&skill, &odd, LinkMode::Junction).unwrap();
+        assert_eq!(convert(&defs, &skill, "claude-code", LinkMode::Copy), Ok(LinkMode::Copy));
+        assert_eq!(kind_of(&odd).unwrap(), LinkKind::Folder);
+    }
+
+    #[test]
+    fn converting_leaves_neighbouring_skills_alone() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let a = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let b = make_skill(&home.path().join(".skills"), "beta", "b");
+        enable(&defs, &a, "claude-code").unwrap();
+        enable(&defs, &b, "claude-code").unwrap();
+        convert(&defs, &a, "claude-code", LinkMode::Copy).unwrap();
+        assert_eq!(kind_of(&dir_of(&defs, "claude-code").join("beta")).unwrap(), LinkKind::Junction);
+    }
+
+    #[test]
+    fn converting_updates_the_recorded_mode() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let lp = ledger_in(&home);
+        enable_recorded(&defs, &skill, "claude-code", &lp).unwrap();
+        convert_recorded(&defs, &skill, "claude-code", LinkMode::Copy, &lp).unwrap();
+        let records = ledger::load(&lp).unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].mode, LinkMode::Copy);
+    }
+
+    #[test]
+    fn converting_a_deployment_made_outside_ferrule_records_it() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        linker::link(&skill, &dir_of(&defs, "claude-code").join("alpha"), LinkMode::Junction).unwrap();
+        let lp = ledger_in(&home);
+        convert_recorded(&defs, &skill, "claude-code", LinkMode::Copy, &lp).unwrap();
+        let records = ledger::load(&lp).unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].mode, LinkMode::Copy);
+    }
+
+    #[test]
+    fn a_refused_conversion_leaves_the_ledger_alone() {
+        let home = home_with(&[".gemini"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        let lp = ledger_in(&home);
+        enable_recorded(&defs, &skill, "antigravity", &lp).unwrap();
+        let before = fs::read_to_string(&lp).unwrap();
+        assert!(convert_recorded(&defs, &skill, "antigravity", LinkMode::Junction, &lp).is_err());
+        assert_eq!(fs::read_to_string(&lp).unwrap(), before);
+    }
+
+    #[test]
+    fn a_corrupt_ledger_stops_conversion_before_anything_changes() {
+        let home = home_with(&[".claude"]);
+        let defs = registry(home.path());
+        let skill = make_skill(&home.path().join(".skills"), "alpha", "a");
+        enable(&defs, &skill, "claude-code").unwrap();
+        let lp = ledger_in(&home);
+        fs::create_dir_all(lp.parent().unwrap()).unwrap();
+        fs::write(&lp, "{ broken").unwrap();
+        assert!(convert_recorded(&defs, &skill, "claude-code", LinkMode::Copy, &lp).is_err());
+        assert_eq!(kind_of(&dir_of(&defs, "claude-code").join("alpha")).unwrap(), LinkKind::Junction);
+        assert_eq!(fs::read_to_string(&lp).unwrap(), "{ broken");
     }
 
     // ---- disable ----
