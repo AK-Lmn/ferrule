@@ -240,3 +240,14 @@ Install paths this enables: `npm i -g ferrule`, `pnpm add -g ferrule`, one-shot 
 - Memory is about 150-200 MB, not tens of MB, because WebView2 does the rendering. The earlier target in the first draft was wrong.
 - Antigravity needs copies, so its deployments can go stale. Content-hash drift checks are mandatory, not optional.
 - Developer Mode off was only simulated. Test it for real before v1.0 (needs admin to flip the setting).
+
+## 16. v0.2 build notes (2026-12-08)
+
+Decisions made while building, so the design docs match the code.
+
+- **Link engine** (linker.rs): link, unlink, verify, convert. Junctions use the Win32 reparse API, not mklink, so paths with & or %VAR% are safe. Never overwrites an existing destination. Unlink only removes a link or a folder that holds a SKILL.md. Converting a copy to a link is refused when the copy has local edits.
+- **Toggles** (manage.rs): the UI names a skill and a harness; Rust works out every path. Turning off refuses when the harness folder holds the skill's only copy. A harness counts as installed only if its marker folder exists (.claude, .codex, .config/opencode, .gemini); Ferrule never creates that folder.
+- **Settings** (settings.rs): %APPDATA%\Ferrule\settings.json, holds shared folder, custom harness folders, link-mode overrides. Invalid settings are rejected and the old file stays.
+- **Copy-mode skills scan as separate skills.** The UI treats an identical copy in a harness as "on" by comparing content hashes.
+- **Still to build for v0.2:** a deployments ledger (so drift can compare each deployment with its recorded source), drift check and repair, per-harness mode conversion in the UI, install from folder, zip and GitHub link.
+- **Testing without touching real skills:** the release exe honours USERPROFILE, APPDATA and LOCALAPPDATA, so end-to-end tests run it against a throwaway fake home.
