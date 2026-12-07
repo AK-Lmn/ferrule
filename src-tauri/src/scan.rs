@@ -37,12 +37,17 @@ pub struct ScanResult {
 }
 
 pub fn scan_all(home: &Path) -> ScanResult {
+    scan_defs(registry(home))
+}
+
+/// Scans the given harness definitions, so callers can apply user settings first.
+pub fn scan_defs(defs: Vec<HarnessDef>) -> ScanResult {
     let start = Instant::now();
     let mut folders = Vec::new();
     let mut harnesses = Vec::new();
     let mut problems = Vec::new();
 
-    for def in registry(home) {
+    for def in defs {
         let mut errors: Vec<String> = Vec::new();
         let mut detected = false;
         let mut skill_count = 0;
@@ -219,6 +224,23 @@ mod tests {
         assert_eq!(r.problems.len(), 1);
         assert!(r.problems[0].contains("Claude Code"), "got: {}", r.problems[0]);
         assert!(r.problems[0].contains("dead"));
+    }
+
+    #[test]
+    fn a_custom_folder_from_settings_is_scanned_instead_of_the_default() {
+        use crate::harness::{apply_settings, registry};
+        use crate::settings::Settings;
+        let home = TempDir::new().unwrap();
+        let custom = home.path().join("elsewhere");
+        write_skill(&custom, "moved", "moved", "m");
+        write_skill(&home.path().join(".codex/skills"), "ignored", "ignored", "i");
+        let mut s = Settings { shared_dir: "S".into(), ..Settings::default() };
+        s.harness_overrides.insert("codex".into(), custom.to_string_lossy().into_owned());
+        let r = scan_defs(apply_settings(registry(home.path()), &s));
+        assert_eq!(info(&r, "codex").skill_count, 1);
+        assert_eq!(info(&r, "codex").skills_dir.as_deref(), Some(custom.to_string_lossy().as_ref()));
+        assert!(r.skills.iter().any(|k| k.name == "moved"));
+        assert!(!r.skills.iter().any(|k| k.name == "ignored"));
     }
 
     #[test]

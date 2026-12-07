@@ -1,7 +1,7 @@
 //! Where each agent harness keeps its skills, and how Ferrule should deploy into it.
 //! Facts come from spikes/RESULTS.md.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -12,7 +12,7 @@ pub enum HookSupport {
     No,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LinkMode {
     Symlink,
@@ -97,6 +97,19 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
             note: Some("Open convention read by Codex and Paseo."),
         },
     ]
+}
+
+/// Applies the user's settings: custom skills folders and link modes replace registry defaults.
+pub fn apply_settings(mut defs: Vec<HarnessDef>, settings: &crate::settings::Settings) -> Vec<HarnessDef> {
+    for def in &mut defs {
+        if let Some(dir) = settings.harness_overrides.get(def.id) {
+            def.skills_dir = Some(PathBuf::from(dir));
+        }
+        if let Some(mode) = settings.link_mode_overrides.get(def.id) {
+            def.link_mode = *mode;
+        }
+    }
+    defs
 }
 
 pub fn home_dir() -> Option<PathBuf> {
@@ -196,5 +209,70 @@ mod tests {
     fn home_dir_reads_userprofile_or_home() {
         // The test machine always has one of the two set.
         assert!(home_dir().is_some());
+    }
+
+    // ---- apply_settings ----
+
+    use crate::settings::Settings;
+
+    fn settings_with(f: impl FnOnce(&mut Settings)) -> Settings {
+        let mut s = Settings { shared_dir: "S".into(), ..Settings::default() };
+        f(&mut s);
+        s
+    }
+
+    #[test]
+    fn default_settings_change_nothing() {
+        let before = defs();
+        assert_eq!(apply_settings(defs(), &settings_with(|_| {})), before);
+    }
+
+    #[test]
+    fn a_custom_folder_replaces_the_default() {
+        let out = apply_settings(
+            defs(),
+            &settings_with(|s| {
+                s.harness_overrides.insert("codex".into(), "D:/my-codex".into());
+            }),
+        );
+        let codex = out.iter().find(|d| d.id == "codex").unwrap();
+        assert_eq!(codex.skills_dir, Some(PathBuf::from("D:/my-codex")));
+        assert_eq!(out.iter().find(|d| d.id == "claude-code").unwrap().skills_dir, get("claude-code").skills_dir);
+    }
+
+    #[test]
+    fn paseo_can_be_given_a_folder() {
+        let out = apply_settings(
+            defs(),
+            &settings_with(|s| {
+                s.harness_overrides.insert("paseo".into(), "D:/proj/.agents/skills".into());
+            }),
+        );
+        assert!(out.iter().find(|d| d.id == "paseo").unwrap().skills_dir.is_some());
+    }
+
+    #[test]
+    fn a_link_mode_override_replaces_the_default() {
+        let out = apply_settings(
+            defs(),
+            &settings_with(|s| {
+                s.link_mode_overrides.insert("antigravity".into(), LinkMode::Junction);
+                s.link_mode_overrides.insert("codex".into(), LinkMode::Copy);
+            }),
+        );
+        assert_eq!(out.iter().find(|d| d.id == "antigravity").unwrap().link_mode, LinkMode::Junction);
+        assert_eq!(out.iter().find(|d| d.id == "codex").unwrap().link_mode, LinkMode::Copy);
+    }
+
+    #[test]
+    fn unknown_ids_are_ignored_and_order_is_kept() {
+        let out = apply_settings(
+            defs(),
+            &settings_with(|s| {
+                s.harness_overrides.insert("ghost".into(), "D:/x".into());
+            }),
+        );
+        let ids: Vec<_> = out.iter().map(|d| d.id).collect();
+        assert_eq!(ids, ["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"]);
     }
 }
