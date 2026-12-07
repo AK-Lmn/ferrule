@@ -1,0 +1,52 @@
+// Shapes returned by the Rust `scan_harnesses` command (serde camelCase).
+
+export type LinkKind = "folder" | "symlink" | "junction";
+export type HookSupport = "yes" | "best-effort" | "no";
+export type LinkMode = "symlink" | "junction" | "copy";
+
+export interface Deployment {
+  harnessId: string;
+  /** Path of the entry inside the harness folder. */
+  path: string;
+  kind: LinkKind;
+  /** True when the entry sits in a folder the harness no longer reads. */
+  legacy: boolean;
+}
+
+export interface Skill {
+  /** Real (resolved) folder path. Two entries that resolve to the same folder are one skill. */
+  id: string;
+  name: string;
+  description: string;
+  contentHash: string;
+  deployments: Deployment[];
+}
+
+export interface HarnessInfo {
+  id: string;
+  displayName: string;
+  skillsDir: string | null;
+  legacyDirs: string[];
+  detected: boolean;
+  supportsHooks: HookSupport;
+  linkMode: LinkMode;
+  skillCount: number;
+  /** Set when a folder could not be read; the rest of the scan still ran. */
+  error: string | null;
+  note: string | null;
+}
+
+export interface DuplicateGroup {
+  id: number;
+  matchedBy: Array<"hash" | "name">;
+  skillIds: string[];
+}
+
+export interface ScanResult {
+  harnesses: HarnessInfo[];
+  skills: Skill[];
+  duplicates: DuplicateGroup[];
+  /** Entries that look like skills but could not be read (broken links, no SKILL.md access). */
+  problems: string[];
+  scanMs: number;
+}
