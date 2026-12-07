@@ -1,0 +1,242 @@
+# Technical Design Document (TDD) — Ferrule
+
+- **Status:** Draft, updated 2026-12-08 with the results of the five spikes (`spikes/RESULTS.md`). Plan only. No app code has been written.
+- **App name:** Ferrule (chosen 2026-12-08). Package and command name: `ferrule`.
+- **Owner:** Kim (AK-Lmn)
+- **Related docs:** `SDD.md` (software design), `~/workspace/research_notes/skills-manager-competitor-gaps-20261207-1518/report.md` (competitor teardown)
+
+## 1. Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Desktop shell | Tauri 2.x | Lightest real desktop app. Binary a few MB, RAM around 150-200 MB (WebView2 floor, measured). Native window, no bundled Chromium. |
+| Frontend | React + TypeScript + Vite | Kim's existing stack. No new UI paradigm to learn. |
+| Styling | Tailwind CSS | Matches her other projects; fast to iterate. |
+| Backend | Rust (Tauri commands) | Native filesystem work: scanning, symlinks/junctions, git clone, hook setup. |
+| Package manager | pnpm | Her preference for JS tooling; fast, disk-efficient. |
+| Rust toolchain | Stable, edition 2021 | Tauri 2 default. No nightly features. Windows needs the Visual Studio 2022 Build Tools (C++ workload) for `link.exe`; verified 2026-12-08 (cold release build 6m15s). |
+| Distribution | GitHub Releases + npm wrapper | Binaries per platform; `npm i -g` / `npx` install path. |
+| CI | GitHub Actions | Builds Windows/macOS/Linux from one workflow. |
+
+Why not the alternatives: Electron is easier (no Rust) but heavy and fails the lightest requirement. A pure Node tool opening a local web UI is simpler to ship but is a browser tab, not a real desktop window, and Kim asked for an actual app. Pure Rust UI (egui/iced) is even lighter but means learning a new UI framework.
+
+## 2. Repository layout
+
+```
+ferrule/
+  src/                    # React + TypeScript frontend
+    components/           # Library, SkillCard, InstallForm, Settings
+    lib/                  # Tauri invoke wrappers, types
+    App.tsx
+  src-tauri/              # Rust backend (Tauri 2)
+    src/
+      main.rs             # Tauri setup, command registration
+      scanner.rs          # Folder walking, SKILL.md parsing, hashing
+      linker.rs           # Symlink / junction / copy, mode conversion
+      installer.rs        # Git clone, zip extract, validation
+      hooks.rs            # Auto-trigger hook setup per harness
+      drift.rs            # Deployment verification and repair
+      settings.rs         # Settings JSON read/write
+      harness.rs          # Harness registry (paths, capabilities)
+    Cargo.toml
+    tauri.conf.json
+  packages/
+    npm-wrapper/          # Thin npm package (see section 11)
+      package.json
+      bin/
+      install.js
+  .github/workflows/
+    release.yml           # Matrix build + GitHub Release + npm publish
+  docs/
+    SDD.md
+    TDD.md
+```
+
+## 3. Core types
+
+TypeScript (frontend) and Rust (backend) share these shapes. The frontend is the source of truth for the JSON contract; Rust serializes with serde.
+
+```ts
+interface Skill {
+  id: string;            // slug from name, e.g. "pdf-review"
+  name: string;          // from SKILL.md frontmatter `name`
+  description: string;   // from SKILL.md frontmatter `description`
+  source: string | null; // GitHub URL or local path it was installed from
+  contentHash: string;   // sha256 of SKILL.md, for dedupe
+  sharedPath: string;    // path inside the shared folder
+  installedAt: string;   // ISO date
+}
+
+interface Harness {
+  id: string;            // "claude-code" | "codex" | "opencode" | ...
+  displayName: string;
+  skillsDir: string;     // resolved path on this PC
+  detected: boolean;     // false when path was entered manually
+  supportsHooks: "yes" | "best-effort" | "no";
+  linkMode: "symlink" | "junction" | "copy"; // registry default; Antigravity is "copy"
+  legacySkillsDirs: string[]; // folders the harness no longer reads; skills found here are flagged invisible
+}
+
+interface Deployment {
+  skillId: string;
+  harnessId: string;
+  mode: "symlink" | "junction" | "copy";
+  status: "ok" | "broken" | "invisible"; // invisible = link exists but harness reads another dir
+}
+
+interface Settings {
+  sharedDir: string;              // default %USERPROFILE%/.skills
+  harnessOverrides: Record<string, string>; // harness id -> custom skills dir
+  defaultLinkMode: "symlink" | "junction" | "copy";
+  autoTrigger: Record<string, boolean>;      // harness id -> enabled
+  checkForUpdates: boolean;
+}
+```
+
+## 4. Tauri commands (backend API)
+
+The frontend calls these with `invoke()`. All filesystem work happens here, never in the frontend.
+
+| Command | Input | Output | Notes |
+|---|---|---|---|
+| `scan_harnesses` | none | `ScanResult` (skills, harnesses, duplicates) | Walks every known skills dir. |
+| `get_settings` | none | `Settings` | Creates defaults on first run. |
+| `save_settings` | `Settings` | `void` | Validates paths before writing. |
+| `install_skill` | `{ url, targetHarnesses }` | `Skill` | Clone/extract into shared dir, then link out. |
+| `link_skill` | `{ skillId, harnessId, mode }` | `Deployment` | Creates symlink/junction/copy. |
+| `unlink_skill` | `{ skillId, harnessId }` | `void` | Removes deployment, keeps shared copy. |
+| `set_link_mode` | `{ skillId, harnessId, mode }` | `Deployment` | One-click conversion between modes. |
+| `resolve_duplicates` | `{ keepSkillId, dropSkillIds }` | `void` | Keeps one copy, re-links the rest to it. |
+| `setup_hooks` | `{ harnessId, enabled }` | `void` | Writes/removes auto-trigger hook config. |
+| `check_drift` | none | `Deployment[]` with status | Verifies every deployment resolves. |
+| `repair_drift` | `{ deploymentId }` | `Deployment` | Re-links to the harness's current dir. |
+| `check_for_updates` | none | `{ version, url } \| null` | Reads latest GitHub Release. |
+
+## 5. Discovery algorithm
+
+1. Build the harness list from the registry (section 6) plus any custom paths in settings.
+2. For each harness, check its skills dir exists. Missing dirs are reported as "not detected", not as errors.
+3. Walk each dir one level deep. Every subdirectory containing a `SKILL.md` is a skill.
+4. Parse `SKILL.md` frontmatter for `name` and `description`. If frontmatter is missing, fall back to the folder name and the first non-heading line.
+5. Hash `SKILL.md` with sha256 for dedupe.
+6. Record whether the entry is a real folder, a symlink, or a junction, and where it points. This is how the app knows a skill is already linked to the shared folder. Follow links when walking: on Kim's PC `~/.agents/skills` and dozens of entries in the Claude and OpenCode folders are junctions into a plugin store and into `OneDrive\Documents\GitHub\memory\skills`. A link into an existing store is adopted, not reported as a duplicate.
+7. Also walk each harness's `legacySkillsDirs` and mark what is found there as legacy and invisible (11 skills sit in the old Antigravity folder today).
+8. Merge across harnesses into one skill list, grouped by dedupe key (section 7).
+
+Scan must be fast: one shallow walk per harness, no file reads beyond `SKILL.md`, no network. Target under 1 second for a typical library.
+
+## 6. Harness registry
+
+Each harness entry carries: id, display name, default skills dir (Windows, macOS, Linux), hook support, and notes. Defaults were verified on Kim's PC by the 2026-12-08 spikes. Method: put a uniquely named test skill in the folder and ask the harness (or its rendered prompt) whether it sees it.
+
+| Harness | Windows skills dir | Default link mode | Hooks |
+|---|---|---|---|
+| Claude Code | `%USERPROFILE%\.claude\skills` | symlink, junction fallback | Yes (UserPromptSubmit, validated by spike 3) |
+| Codex | `%USERPROFILE%\.codex\skills`; also reads `%USERPROFILE%\.agents\skills` | symlink, junction fallback | Best-effort (no public hook system known) |
+| OpenCode | `%USERPROFILE%\.config\opencode\skills` | symlink, junction fallback | Yes (plugin/hook system) |
+| Antigravity | `%USERPROFILE%\.gemini\config\skills`. Legacy, not read any more: `%USERPROFILE%\.gemini\antigravity\skills` | **copy** (ignores junctions; project level ignores symlinks too) | Best-effort |
+| Paseo | No global dir. Project-level `.agents\skills` (`.claude\skills` only via the Claude provider) | copy when its Antigravity provider is used, otherwise symlink | Best-effort |
+| Shared `.agents` | `%USERPROFILE%\.agents\skills` (on Kim's PC already a junction into the agent-skills plugin store) | symlink, junction fallback | n/a |
+| Custom | User-entered path | probe capability, then pick | Best-effort |
+
+The registry is data, not code: adding a harness is a new registry entry, not a release. Custom tools can be added by pointing at any folder.
+
+## 7. Dedupe rules
+
+Two installed copies are the same skill when any of these match:
+
+1. **Same content hash.** Byte-identical `SKILL.md` files. Strongest signal.
+2. **Same name.** Frontmatter `name` matches (case-insensitive, trimmed). Weaker, because two different skills can share a name; the UI shows both and lets the user decide.
+3. **Same source.** Same GitHub repo and subpath recorded at install time.
+
+Resolution: the user picks the copy to keep. The app moves it into the shared folder (if it is not there already) and replaces every other copy with a link to it, in each harness's configured mode. Nothing is deleted until the replacement link is verified.
+
+## 8. Linking strategy
+
+- **Symlink (default where allowed).** One shared copy, every harness points at it. Editing the shared copy updates all harnesses. On Windows, creating symlinks needs Developer Mode enabled or admin rights. The app detects this on first run and tells the user plainly.
+- **Junction (Windows fallback).** Directory junctions do not need Developer Mode or admin. They only work for directories on local drives, which covers skills folders. This is the default on Windows when symlinks are unavailable.
+- **Copy (last resort, and the default for Antigravity).** A plain copy per harness. Simple and always works, but copies drift apart on update. The app re-copies on skill update so copies do not go stale silently, and drift detection compares content hashes. Spike 4: Antigravity's CLI does not see junctions at all, and via Paseo's Antigravity provider it sees neither junctions nor symlinks at project level, only real copies. Codex and OpenCode see all three modes.
+- **Capability probing.** Do not assume one mode per OS. Developer Mode is on on Kim's PC and symlinks work unelevated; with it off, a symlink created without `SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE` fails with error 1314, so fall back to a junction. Removing a link with `rmdir` leaves the target intact, so unlink is safe.
+- **Per-tool and per-workspace override.** Each harness and each project workspace can override the default mode. Switching modes converts existing deployments in place: remove old link, create new one, verify.
+- **Verification after every link operation.** Read back the link target and confirm the harness dir contains a readable `SKILL.md` through it. A failed verification is reported, never silently ignored.
+
+## 9. Install flow
+
+1. User pastes a link. The app parses it: full GitHub repo URL, repo URL with `/tree/<branch>/<subpath>`, `owner/repo@skill` slug, local folder path, or `.zip` / `.skill` file.
+2. For GitHub: shallow clone (`--depth 1`) of the repo, or sparse checkout when a subpath is given. For zip: extract to a temp dir. For local folder: copy.
+3. Validate: a `SKILL.md` exists at the skill root. If not, fail with a plain message and leave nothing half-installed.
+4. Preserve auxiliary files. Anything next to the skill (for example `tools/`, scripts, reference files) is copied with it. Dropping them breaks skills; the competitor has an open issue on exactly this.
+5. Copy into the shared folder under the skill's name. On name collision with a different skill, prompt for a rename.
+6. Link into each target harness in its configured mode, verifying each link.
+7. Record the source URL, install date, and content hash on the skill.
+
+No code from a skill is executed at any point during install or scan. Skills are markdown plus files, and the app only reads and copies them.
+
+## 10. Auto-trigger design
+
+### Claude Code
+Write a UserPromptSubmit hook into the user's Claude Code settings (`~/.claude/settings.json`, merged, never overwritten wholesale). The hook runs a small matcher script shipped with the app: it scores the prompt against each enabled skill's trigger rules (keywords, regex, file patterns from the skill's frontmatter or a per-skill triggers file) and injects matching skills into the prompt context. Strong matches load automatically; weak matches are suggested in the response.
+
+### Validation (spike 3, 2026-12-08)
+A project-level `UserPromptSubmit` hook ran a matcher script that read the prompt from stdin JSON, matched keyword triggers from the skill frontmatter, and printed `{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"<SKILL.md text>"}}`. With a matching prompt the model quoted a word that exists only in the skill body; with a control prompt it did not. The prototype was Node; the shipped matcher stays a Rust binary. Test with `claude -p ... --setting-sources project` so the user's own hooks do not interfere. Note: the npm `claude` shim on Kim's PC is broken (missing native package); use the bundled binary.
+
+### OpenCode
+Use OpenCode's plugin/hook system to register the same matcher on its prompt event. Same scoring, same behavior.
+
+### Other harnesses (Codex, Antigravity, Paseo)
+No public hook system is known. The app cannot force auto-trigger there. Instead it sharpens each skill's `description` field (the text harnesses match prompts against) and reports per-harness status honestly in the UI: "auto-trigger supported" vs "relies on native matching".
+
+### Matcher rules
+- Per-skill triggers are editable in the app: keywords, regex, file globs.
+- A skill with no triggers falls back to description matching.
+- The matcher never modifies the user's prompt text; it only adds skill context.
+- A third-party DeepSeek plugin proves the mechanism works; the design follows the same pattern (match every turn, load strong matches, suggest weak ones).
+
+## 11. npm wrapper package
+
+Published as `ferrule` on npm. It contains no app code, only:
+
+- `package.json` with a `bin` entry pointing at a tiny launcher script.
+- `install.js` (runs on install): detects OS and architecture, downloads the matching binary from the matching GitHub Release, verifies its checksum, and places it in the package folder.
+- `bin/ferrule` launcher: runs the downloaded binary.
+
+Install paths this enables: `npm i -g ferrule`, `pnpm add -g ferrule`, one-shot `npx ferrule`, `pnpm dlx ferrule`. Users without Node download the `.exe` / `.msi` directly from GitHub Releases. The wrapper must stay tiny: download, verify, launch, nothing else.
+
+## 12. Release pipeline (GitHub Actions)
+
+- One workflow, matrix build: Windows x64, macOS arm64 + x64, Linux x64.
+- Tauri builds the native binary per platform; the workflow uploads them to a GitHub Release.
+- Windows artifacts: the NSIS `-setup.exe` is the primary installer (per-user, no admin, clean uninstall, tested). The `.msi` is published too, but its uninstall failed without elevation in testing (error 1603), so document that.
+- Measured with a hello-world app: exe 4.41 MB, MSI 2.11 MB, NSIS 1.44 MB, window visible in 0.28 s, about 170 MB private memory with WebView2.
+- The npm wrapper is published on version tags only, after the binaries exist, so `npm i -g` never points at a missing binary.
+- Release order is Windows-first. macOS notarization is fragile: the competitor is currently stalled 25 days on an Apple Developer account problem, so macOS signing must never block a Windows release. If macOS signing fails, ship Windows and Linux and retry macOS separately.
+- Versioning: semver. v0.1, v0.2, v0.3, then v1.0 per the SDD milestones.
+
+## 13. Testing
+
+- **Unit (Rust):** scanner parsing (frontmatter present/absent), hash dedupe, link-mode conversion, hook config merge. Run with `cargo test`.
+- **Unit (frontend):** duplicate grouping, filter/search, settings form validation. Run with Vitest.
+- **Integration:** temp-directory harness fixtures. Create fake skills folders for each harness, run scan/install/link/unlink, assert on-disk results. No real harness installs needed.
+- **Manual QA (Windows 11, Kim's PC):** real Claude Code, Codex, OpenCode, Antigravity folders; Developer Mode off (junction path) and on (symlink path); install from a real GitHub skill link; toggle per harness; verify the harness actually sees the skill.
+- **No end-to-end browser tests in v1.** The UI is a Tauri webview; manual QA plus unit/integration coverage is the right weight for a solo project.
+
+## 14. Open questions and decisions needed
+
+1. **App name.** Resolved 2026-12-08: Ferrule. The `ferrule` npm name was free when checked; it is not reserved until the first publish, so check again before publishing. Domains and trademarks were not checked.
+2. **Tetracode vs T3 Code.** Resolved 2026-12-08: dropped. T3 Code is no longer installed (its data folders remain, the app binary is gone) and nothing called Tetracode exists on the PC.
+3. **Paseo skills path.** Resolved: no global path exists. Paseo reads project-level `.agents/skills` and inherits its provider agents' folders.
+4. **T3 Code skills path.** Dropped with question 2.
+5. **Shared folder default.** Proposed `%USERPROFILE%\.skills`. Confirm or change.
+6. **Hook script runtime.** The Claude Code UserPromptSubmit hook needs a small matcher script. Options: a Rust binary shipped with the app, or a Node script (needs Node on the user's PC). Prefer the Rust binary so no Node dependency is added at runtime.
+7. **Update checks.** On by default or off by default? Default proposed on, with a settings toggle.
+8. **WSL support.** Real WSL support is a differentiator but a v1.1 item, not v1.0. Confirm the deferral.
+
+## 15. Risks
+
+- Harnesses move their skills folders without notice (Antigravity already did once). Drift detection mitigates it; the registry must be easy to update.
+- Windows symlink permissions vary by machine. Junction fallback and plain copy cover the cases, but the UX must explain which mode is active and why.
+- Auto-trigger matching quality is the make-or-break feature. If matching is noisy, users turn it off. Keep rules per-skill, editable, and visible.
+- The competitor ships weekly and fixes gaps in days. The v0.1–v0.3 milestones must land in order without scope creep, or the gaps close first.
+- Memory is about 150-200 MB, not tens of MB, because WebView2 does the rendering. The earlier target in the first draft was wrong.
+- Antigravity needs copies, so its deployments can go stale. Content-hash drift checks are mandatory, not optional.
+- Developer Mode off was only simulated. Test it for real before v1.0 (needs admin to flip the setting).

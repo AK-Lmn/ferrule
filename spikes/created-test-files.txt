@@ -1,0 +1,5 @@
+C:\Users\ckzz2\.codex\skills\zz-skillmgr-spike-codex
+C:\Users\ckzz2\.claude\skills\zz-skillmgr-spike-claude
+C:\Users\ckzz2\.gemini\config\skills\zz-skillmgr-spike-agy-config
+C:\Users\ckzz2\.gemini\antigravity\skills\zz-skillmgr-spike-agy-legacy
+C:\Users\ckzz2\.config\opencode\skills\zz-skillmgr-spike-opencode

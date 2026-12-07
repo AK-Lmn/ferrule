@@ -1,0 +1,9 @@
+C:\Users\ckzz2\.config\opencode\skills\zz-link-sym
+C:\Users\ckzz2\.config\opencode\skills\zz-link-junc
+C:\Users\ckzz2\.config\opencode\skills\zz-link-copy
+C:\Users\ckzz2\.gemini\config\skills\zz-link-sym
+C:\Users\ckzz2\.gemini\config\skills\zz-link-junc
+C:\Users\ckzz2\.gemini\config\skills\zz-link-copy
+C:\Users\ckzz2\.codex\skills\zz-link-sym
+C:\Users\ckzz2\.codex\skills\zz-link-junc
+C:\Users\ckzz2\.codex\skills\zz-link-copy
