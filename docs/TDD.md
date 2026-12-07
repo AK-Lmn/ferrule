@@ -284,3 +284,24 @@ Decisions made while building, so the design docs match the code.
   - Everything after the search (size check, conflict rename, copy, linking, ledger) is the same code as the GitHub install.
 - **Still to build for v0.2:** nothing planned. Duplicate detection from `sources.json` and drag and drop of a folder onto the window are later.
 - **Testing without touching real skills:** the release exe honours USERPROFILE, APPDATA and LOCALAPPDATA, so end-to-end tests run it against a throwaway fake home.
+
+## 17. v0.3 build notes (2026-12-08)
+
+Auto-trigger. What is built, and what each harness honestly gets.
+
+- **Per harness.** Claude Code can be switched on now. OpenCode says "not built yet" (its plugin hook is unresearched). Codex, Antigravity, Paseo and the shared `.agents` folder have no prompt hook Ferrule can use, so the screen says they rely on their own matching. No harness is shown as working when it is not.
+- **Matcher** (matcher.rs, pure, no I/O). Per skill: keywords, regex, file globs, and a mute flag. The prompt text is never changed.
+  - Explicit rules give a Strong match. A distinctive name (two words, or 7+ characters) is Strong; a short name is Weak.
+  - With no rules, the description is matched on stemmed salient terms weighted by how rare they are across the installed skills. Strong needs 3+ terms and score 2.5; Weak needs 2+ terms and 1.6. A skill with explicit rules skips description matching.
+  - At most 2 Strong (extras drop to Weak) and 3 Weak. Prompts are cut at 20,000 characters.
+- **Hook program** (`ferrule-hook.exe`, second binary, console subsystem so it works through pipes, no Tauri). Reads the prompt JSON on stdin, scans the harness skills folder live, loads Strong skills' SKILL.md (24,000 characters, with a "cut" note) and lists Weak ones as suggestions. It fails open: any problem prints nothing and exits 0, so it can never block a prompt. The release profile is `panic = "abort"`, so the hook code avoids panics rather than catching them.
+  - Dedupe: a skill is loaded again in the same session only after 8 prompts. State is pruned at 3 days or 200 sessions.
+- **Claude Code settings** (hooks.rs). Ferrule adds one `UserPromptSubmit` entry whose program is `ferrule-hook(.exe)` and nothing else.
+  - Other hooks, key order, BOM and CRLF are kept. A one-time `settings.json.ferrule-backup` is made first. A file that does not parse, or has an unexpected shape, is left untouched with an error shown. The `.claude` folder is never created.
+  - Switching on twice changes nothing; if the app moved, switching on again rewrites the command in place and collapses duplicates. Switching off removes only what Ferrule added, and only groups it emptied.
+  - If `disableAllHooks` is set in settings the screen says so, because nothing would run.
+  - Not honoured: the `CLAUDE_CONFIG_DIR` variable. The path is `~/.claude/settings.json`.
+- **Files in `%APPDATA%\Ferrule`:** `auto.json` (per harness: enabled, skills folder), `triggers.json` (rules by lowercase skill name), `hook-state.json` (dedupe). Rules live here, never inside a skill folder. Saving rules validates regex, caps at 50 rules of 200 characters, drops duplicates, and removes an entry that is empty and not muted. A corrupt file is never overwritten.
+- **Auto screen** (AutoPanel.tsx, auto.ts; commands `get_auto_view`, `set_auto`, `test_auto_prompt`, `get_triggers`, `save_triggers`). Harness cards with Turn on / Turn off / Repair, a "Try a prompt" box that shows what would load or suggest with the saved rules (it works before auto-trigger is on and sends nothing anywhere), and a per-skill rules editor. Looking at the screen writes nothing.
+- **Packaging.** With `--no-bundle` the hook sits next to `ferrule.exe`, and the screen refuses to switch on if it is missing. Shipping it inside the installer needs `bundle.externalBin`; that belongs to v1.0.
+- **Still to build for v0.3:** OpenCode plugin (needs research first). Description sharpening for Codex, Antigravity and Paseo, which edits users' SKILL.md files and so needs a preview, a backup and consent.

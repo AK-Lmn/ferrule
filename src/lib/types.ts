@@ -130,3 +130,44 @@ export interface InstallResult {
   alreadyInstalled: boolean;
   harnesses: HarnessOutcome[];
 }
+
+// ---- auto-trigger ----
+
+export interface Triggers {
+  keywords: string[];
+  regex: string[];
+  globs: string[];
+  muted: boolean;
+}
+
+/** Saved rules, keyed by lowercase skill name. */
+export interface TriggerFile {
+  version: number;
+  skills: Record<string, Triggers>;
+}
+
+export interface HarnessAutoView {
+  id: string;
+  displayName: string;
+  support: HookSupport;
+  enabled: boolean;
+  canEnable: boolean;
+  blocker: string | null;
+  explain: string;
+  outOfDate: boolean;
+  hooksDisabled: boolean;
+  error: string | null;
+}
+
+export interface AutoView {
+  harnesses: HarnessAutoView[];
+  hookExe: string;
+  hookExeFound: boolean;
+}
+
+export interface TestMatch {
+  name: string;
+  action: "load" | "suggest";
+  reason: string;
+  score: number;
+}

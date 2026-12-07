@@ -47,7 +47,7 @@ fn read_capped(path: &Path, max: u64) -> Option<String> {
 }
 
 /// Every skill folder under `dir` that has a readable SKILL.md. Links are followed, as the harness does.
-fn scan(dir: &Path, triggers: &autoconf::TriggerFile) -> Vec<SkillEntry> {
+pub fn scan(dir: &Path, triggers: &autoconf::TriggerFile) -> Vec<SkillEntry> {
     let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
     let mut out = Vec::new();
     for entry in entries.flatten().take(MAX_SKILLS_SCANNED) {

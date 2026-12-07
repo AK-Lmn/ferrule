@@ -1,3 +1,4 @@
+pub mod auto;
 pub mod autoconf;
 pub mod drift;
 pub mod harness;
@@ -130,6 +131,75 @@ async fn install_skill(request: installer::InstallRequest) -> Result<installer::
     .map_err(|e| format!("install failed: {e}"))?
 }
 
+/// The hook program that sits next to the Ferrule app.
+fn hook_exe() -> Result<std::path::PathBuf, String> {
+    let exe = std::env::current_exe().map_err(|e| format!("cannot find the Ferrule app: {e}"))?;
+    Ok(exe.with_file_name("ferrule-hook.exe"))
+}
+
+/// Where each harness stands on auto-trigger.
+#[tauri::command]
+async fn get_auto_view() -> Result<auto::AutoView, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, defs) = current(&home)?;
+        let dir = autoconf::ferrule_dir(&home);
+        auto::sync(&defs, &dir)?;
+        Ok(auto::view(&defs, &home, &dir, &hook_exe()?))
+    })
+    .await
+    .map_err(|e| format!("auto-trigger check failed: {e}"))?
+}
+
+/// Switches auto-trigger on or off for a harness and returns the new state.
+#[tauri::command]
+async fn set_auto(harness_id: String, on: bool) -> Result<auto::AutoView, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, defs) = current(&home)?;
+        let dir = autoconf::ferrule_dir(&home);
+        let exe = hook_exe()?;
+        auto::set_enabled(&defs, &home, &dir, &exe, &harness_id, on)?;
+        Ok(auto::view(&defs, &home, &dir, &exe))
+    })
+    .await
+    .map_err(|e| format!("auto-trigger change failed: {e}"))?
+}
+
+/// What a prompt would load or suggest in a harness. Changes nothing.
+#[tauri::command]
+async fn test_auto_prompt(harness_id: String, prompt: String) -> Result<Vec<auto::TestMatch>, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, defs) = current(&home)?;
+        auto::test_prompt(&defs, &autoconf::ferrule_dir(&home), &harness_id, &prompt)
+    })
+    .await
+    .map_err(|e| format!("test failed: {e}"))?
+}
+
+/// The saved per-skill trigger rules, keyed by lowercase skill name.
+#[tauri::command]
+async fn get_triggers() -> Result<autoconf::TriggerFile, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || autoconf::load_triggers(&autoconf::ferrule_dir(&home)))
+        .await
+        .map_err(|e| format!("could not read the rules: {e}"))?
+}
+
+/// Saves the trigger rules for one skill.
+#[tauri::command]
+async fn save_triggers(name: String, triggers: matcher::Triggers) -> Result<autoconf::TriggerFile, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = autoconf::ferrule_dir(&home);
+        auto::set_triggers(&dir, &name, triggers)?;
+        autoconf::load_triggers(&dir)
+    })
+    .await
+    .map_err(|e| format!("could not save the rules: {e}"))?
+}
+
 /// Compares every deployment Ferrule recorded with what is on disk. Read-only.
 #[tauri::command]
 async fn check_drift() -> Result<Vec<drift::DriftItem>, String> {
@@ -182,6 +252,11 @@ pub fn run() {
             convert_skill,
             preview_install,
             install_skill,
+            get_auto_view,
+            set_auto,
+            test_auto_prompt,
+            get_triggers,
+            save_triggers,
             check_drift,
             repair_drift,
             forget_deployment

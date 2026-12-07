@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AutoPanel } from "./components/AutoPanel";
 import { DriftPanel } from "./components/DriftPanel";
 import { HarnessRail } from "./components/HarnessRail";
 import { InstallPanel } from "./components/InstallPanel";
@@ -22,7 +23,8 @@ export default function App() {
   const [driftBusy, setDriftBusy] = useState<string | undefined>();
   const [showSettings, setShowSettings] = useState(false);
   const [showInstall, setShowInstall] = useState(false);
-  const overlay = showSettings || showInstall;
+  const [showAuto, setShowAuto] = useState(false);
+  const overlay = showSettings || showInstall || showAuto;
   const [query, setQuery] = useState("");
   const [harnessId, setHarnessId] = useState<string | undefined>();
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
@@ -113,6 +115,7 @@ export default function App() {
           Ferrule
           {showSettings && <span className="text-dim"> / Settings</span>}
           {showInstall && <span className="text-dim"> / Install</span>}
+          {showAuto && <span className="text-dim"> / Auto</span>}
         </h1>
         <div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.1em] text-dim">
           {scan && !overlay && <span>Scanned in {scan.scanMs} ms</span>}
@@ -136,6 +139,14 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => setShowAuto(true)}
+                disabled={!scan || busyKey !== undefined || driftBusy !== undefined}
+                className="border border-line px-3 py-1 text-text hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40"
+              >
+                Auto
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowSettings(true)}
                 disabled={busyKey !== undefined || driftBusy !== undefined}
                 className="border border-line px-3 py-1 text-text hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40"
@@ -148,6 +159,7 @@ export default function App() {
       </header>
 
       {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} onSaved={() => void rescan()} />}
+      {showAuto && scan && <AutoPanel skills={scan.skills} onClose={() => setShowAuto(false)} />}
       {showInstall && scan && (
         <InstallPanel harnesses={scan.harnesses} onClose={() => setShowInstall(false)} onInstalled={() => void rescan()} />
       )}
