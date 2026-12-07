@@ -590,3 +590,6 @@ fn git_may_only_use_the_one_transport_it_was_given() {
     assert!(err.to_lowercase().contains("could not download"), "got: {err}");
     assert!(fx.work_is_clean());
 }
+
+#[path = "installer_local_tests.rs"]
+mod local;

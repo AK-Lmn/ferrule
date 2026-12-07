@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import {
+  browseArchive,
+  browseFolder,
   defaultTargets,
   folderNameProblem,
   installSkill,
@@ -47,13 +49,13 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
 
   const choose = (s: PreviewSkill | undefined) => setFolder(s ? suggestFolder(s.folder, s.status) : "");
 
-  const lookUp = async () => {
+  const lookUp = async (value = input) => {
     setLooking(true);
     setError(undefined);
     setPreview(undefined);
     setSummary(undefined);
     try {
-      const p = await previewInstall(input.trim());
+      const p = await previewInstall(value.trim());
       setPreview(p);
       setPicked(0);
       choose(p.skills[0]);
@@ -85,6 +87,17 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
     }
   };
 
+  const browse = async (pick: () => Promise<string | undefined>) => {
+    try {
+      const path = await pick();
+      if (path === undefined) return;
+      setInput(path);
+      await lookUp(path);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
   const edit = (value: string) => {
     setInput(value);
     setPreview(undefined);
@@ -99,14 +112,16 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
       <section className="border border-line bg-panel p-4">
         <label htmlFor="install-link" className={labelClass}>
-          GitHub link
+          GitHub link, folder or archive
         </label>
-        <p className="mt-1 text-dim">A repo, a folder in one, or owner/repo@skill. Ferrule downloads it, lists the skills, and installs only what you pick.</p>
+        <p className="mt-1 text-dim">
+          A GitHub repo or owner/repo@skill, a skill folder, or a .zip or .skill file. Ferrule lists the skills it finds and installs only what you pick.
+        </p>
         <div className="mt-2 flex gap-2">
           <input
             id="install-link"
             value={input}
-            placeholder="https://github.com/owner/repo"
+            placeholder="https://github.com/owner/repo or C:\path\to\skill"
             onChange={(e) => edit(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && looksLikeLink(input) && !busy) void lookUp();
@@ -122,6 +137,14 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
             className={`${buttonClass} border-text bg-text text-ink`}
           >
             {looking ? "Looking up" : "Look up"}
+          </button>
+        </div>
+        <div className="mt-2 flex gap-2">
+          <button type="button" disabled={busy} onClick={() => void browse(browseFolder)} className={`${buttonClass} border-line hover:bg-panel-2`}>
+            Browse folder
+          </button>
+          <button type="button" disabled={busy} onClick={() => void browse(browseArchive)} className={`${buttonClass} border-line hover:bg-panel-2`}>
+            Browse zip or .skill
           </button>
         </div>
       </section>

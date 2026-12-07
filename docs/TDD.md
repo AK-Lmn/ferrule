@@ -276,5 +276,11 @@ Decisions made while building, so the design docs match the code.
   - At least one harness must be ticked, or the skill would not appear anywhere. A harness that cannot take it (not installed, unknown) is listed in the result while the shared copy and the other harnesses stand. The shared `.agents` folder is selectable but starts unticked.
   - Source link, install time and SKILL.md hash go to `%APPDATA%\Ferrule\sources.json`, never into the skill folder. Nothing reads that file yet; duplicate detection by source is later work.
   - Nothing from the skill is run at any point.
-- **Still to build for v0.2:** install from a local folder or a zip / `.skill` archive.
+- **Install from a folder or archive on this PC** (same screen and commands; `classify` in installer.rs tells a path from a link): paste a full path, or use Browse folder / Browse zip or .skill (native dialog via `tauri-plugin-dialog`, permission `dialog:allow-open` only).
+  - A path is taken only when it is absolute and exists. Quotes from "Copy as path" are stripped. A folder with a SKILL.md is one skill; any other folder is searched like a repo (5 deep, at most 20,000 folders looked at, so pointing at a whole drive cannot hang). The folder is copied from where it is; nothing is changed in it.
+  - A `.zip` or `.skill` file is unpacked into a private temp folder, searched the same way, and the temp folder is removed on every path. A skill at the top of an archive is named after the file. Entries starting with `__MACOSX/` are skipped; backslash names from old zip tools are read as folders.
+  - Unpacking refuses, and writes nothing outside the temp folder for: `..` or absolute names, drive letters and `:` (data streams), Windows device names, trailing dot or space, `<>"|?*`, symlink entries, a file listed twice, and a zip over the 2000-file / 50 MB limit (counted on the bytes actually written, not the header). Encrypted or damaged archives give a plain message.
+  - Source recorded in `sources.json` is the folder path, the archive path, or `archive!/subfolder`.
+  - Everything after the search (size check, conflict rename, copy, linking, ledger) is the same code as the GitHub install.
+- **Still to build for v0.2:** nothing planned. Duplicate detection from `sources.json` and drag and drop of a folder onto the window are later.
 - **Testing without touching real skills:** the release exe honours USERPROFILE, APPDATA and LOCALAPPDATA, so end-to-end tests run it against a throwaway fake home.

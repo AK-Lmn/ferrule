@@ -203,6 +203,8 @@ pub struct FoundSkill {
 
 const MAX_SEARCH_DEPTH: usize = 5;
 const MAX_FOUND: usize = 200;
+/// Folders looked at before a search gives up, so pointing Ferrule at a whole drive cannot hang it.
+const MAX_DIRS: usize = 20_000;
 
 fn describe_skill(dir: &Path, subpath: &str, repo: &str) -> Option<FoundSkill> {
     let text = fs::read_to_string(dir.join("SKILL.md")).ok()?;
@@ -217,10 +219,11 @@ fn describe_skill(dir: &Path, subpath: &str, repo: &str) -> Option<FoundSkill> {
     })
 }
 
-fn walk(root: &Path, dir: &Path, rel: &str, depth: usize, repo: &str, out: &mut Vec<FoundSkill>) {
-    if out.len() >= MAX_FOUND {
+fn walk(dir: &Path, rel: &str, depth: usize, repo: &str, budget: &mut usize, out: &mut Vec<FoundSkill>) {
+    if out.len() >= MAX_FOUND || *budget == 0 {
         return;
     }
+    *budget -= 1;
     if dir.join("SKILL.md").is_file() {
         out.extend(describe_skill(dir, rel, repo));
         return; // files inside a skill belong to it
@@ -239,21 +242,26 @@ fn walk(root: &Path, dir: &Path, rel: &str, depth: usize, repo: &str, out: &mut 
             continue;
         }
         let child = if rel.is_empty() { name } else { format!("{rel}/{name}") };
-        walk(root, &path, &child, depth + 1, repo, out);
+        walk(&path, &child, depth + 1, repo, budget, out);
     }
 }
 
 /// Every skill folder in a checkout, sorted by path.
 pub fn find_skills(root: &Path, repo: &str) -> Vec<FoundSkill> {
+    find_skills_limited(root, repo, MAX_DIRS)
+}
+
+fn find_skills_limited(root: &Path, repo: &str, max_dirs: usize) -> Vec<FoundSkill> {
     let mut out = Vec::new();
-    walk(root, root, "", 0, repo, &mut out);
+    let mut budget = max_dirs;
+    walk(root, "", 0, repo, &mut budget, &mut out);
     out.sort_by_key(|s| s.subpath.to_lowercase());
     out
 }
 
-/// The skills a request could mean: the one it names, or every skill in the repo.
-fn candidates(root: &Path, src: &Source, explicit_subpath: Option<&str>) -> Result<Vec<FoundSkill>, String> {
-    let named = explicit_subpath.filter(|s| !s.is_empty()).or(src.subpath.as_deref());
+/// The skills a request could mean: the one it names, or every skill under `root`. `what` names
+/// the place in messages; `repo` is the fallback folder name for a skill at the root.
+fn pick(root: &Path, repo: &str, what: &str, named: Option<&str>, skill: Option<&str>, none_hint: &str) -> Result<Vec<FoundSkill>, String> {
     if let Some(sub) = named {
         if !valid_subpath(sub) {
             return Err(format!("{sub:?} is not a folder Ferrule can install from."));
@@ -264,13 +272,13 @@ fn candidates(root: &Path, src: &Source, explicit_subpath: Option<&str>) -> Resu
             .zip(fs::canonicalize(root).ok())
             .is_some_and(|(d, r)| d.starts_with(r));
         if !inside || !dir.join("SKILL.md").is_file() {
-            return Err(format!("There is no SKILL.md in {sub:?} in {}/{}.", src.owner, src.repo));
+            return Err(format!("There is no SKILL.md in {sub:?} in {what}."));
         }
-        return describe_skill(&dir, sub, &src.repo).map(|s| vec![s]).ok_or_else(|| format!("Cannot read SKILL.md in {sub:?}."));
+        return describe_skill(&dir, sub, repo).map(|s| vec![s]).ok_or_else(|| format!("Cannot read SKILL.md in {sub:?}."));
     }
 
-    let all = find_skills(root, &src.repo);
-    if let Some(want) = &src.skill {
+    let all = find_skills(root, repo);
+    if let Some(want) = skill {
         let matches: Vec<FoundSkill> = all
             .into_iter()
             .filter(|s| {
@@ -279,14 +287,20 @@ fn candidates(root: &Path, src: &Source, explicit_subpath: Option<&str>) -> Resu
             })
             .collect();
         if matches.is_empty() {
-            return Err(format!("There is no skill called {want:?} in {}/{}.", src.owner, src.repo));
+            return Err(format!("There is no skill called {want:?} in {what}."));
         }
         return Ok(matches);
     }
     if all.is_empty() {
-        return Err(format!("No SKILL.md found in {}/{}. Link a repo or folder that holds a skill.", src.owner, src.repo));
+        return Err(format!("No SKILL.md found in {what}. {none_hint}"));
     }
     Ok(all)
+}
+
+fn candidates(root: &Path, src: &Source, explicit_subpath: Option<&str>) -> Result<Vec<FoundSkill>, String> {
+    let named = explicit_subpath.filter(|s| !s.is_empty()).or(src.subpath.as_deref());
+    let what = format!("{}/{}", src.owner, src.repo);
+    pick(root, &src.repo, &what, named, src.skill.as_deref(), "Link a repo or folder that holds a skill.")
 }
 
 // ---- downloading ----
@@ -374,12 +388,17 @@ fn clone_failure(src: &Source, log: &str) -> String {
     if detail.is_empty() { format!("Could not download {what}. {hint}") } else { format!("Could not download {what}. {hint} ({detail})") }
 }
 
-fn clone(fetch: &Fetch, src: &Source) -> Result<Checkout, String> {
+/// A fresh private temp folder under the work dir.
+fn work_checkout(fetch: &Fetch) -> Result<Checkout, String> {
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
     let dir = fetch.work_dir.join(format!("ferrule-install-{}-{stamp}-{n}", std::process::id()));
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create a temp folder in {}: {e}", fetch.work_dir.display()))?;
-    let checkout = Checkout { dir };
+    Ok(Checkout { dir })
+}
+
+fn clone(fetch: &Fetch, src: &Source) -> Result<Checkout, String> {
+    let checkout = work_checkout(fetch)?;
     let log_path = checkout.dir.join("git.log");
     let log = fs::File::create(&log_path).map_err(|e| format!("cannot create a temp file: {e}"))?;
 
@@ -424,6 +443,186 @@ fn clone(fetch: &Fetch, src: &Source) -> Result<Checkout, String> {
     // The skill is a plain copy of the files. Git's own data stays behind.
     let _ = fs::remove_dir_all(checkout.root().join(".git"));
     Ok(checkout)
+}
+
+// ---- folders and archives on this PC ----
+
+/// Where a skill comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Origin {
+    Github(Source),
+    /// A skill folder, or a folder that holds skills.
+    Folder(PathBuf),
+    /// A `.zip` or `.skill` file.
+    Archive(PathBuf),
+}
+
+fn strip_quotes(text: &str) -> &str {
+    let t = text.trim();
+    for q in ['"', '\''] {
+        if t.len() >= 2 && t.starts_with(q) && t.ends_with(q) {
+            return t[1..t.len() - 1].trim();
+        }
+    }
+    t
+}
+
+/// Tells an absolute path on this PC from a GitHub link. A path is only taken when it exists.
+pub(crate) fn classify(input: &str) -> Result<Origin, String> {
+    let text = strip_quotes(input);
+    let path = Path::new(text);
+    if !path.is_absolute() {
+        return parse(input).map(Origin::Github);
+    }
+    if path.is_dir() {
+        return Ok(Origin::Folder(path.to_path_buf()));
+    }
+    if path.is_file() {
+        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        if ext == "zip" || ext == "skill" {
+            return Ok(Origin::Archive(path.to_path_buf()));
+        }
+        return Err(format!("{text} is not a folder, a .zip file or a .skill file."));
+    }
+    Err(format!("{text} does not exist."))
+}
+
+fn valid_component(c: &str) -> bool {
+    let stem = c.split('.').next().unwrap_or("").to_ascii_lowercase();
+    !c.chars().any(|ch| ch.is_control() || "<>:\"|?*".contains(ch)) && !c.ends_with('.') && !c.ends_with(' ') && !RESERVED.contains(&stem.as_str())
+}
+
+/// Where an archive entry goes under the unpack folder. `Ok(None)` means skip it. Anything that
+/// could land outside the folder, or on a Windows device or data stream, is an error.
+fn safe_entry(name: &str) -> Result<Option<PathBuf>, ()> {
+    let norm = name.replace('\\', "/"); // some older zip tools write backslashes
+    if norm.starts_with('/') {
+        return Err(());
+    }
+    let mut out = PathBuf::new();
+    for comp in norm.split('/').filter(|c| !c.is_empty() && *c != ".") {
+        if comp == ".." {
+            return Err(());
+        }
+        if out.as_os_str().is_empty() && comp == "__MACOSX" {
+            return Ok(None);
+        }
+        if !valid_component(comp) {
+            return Err(());
+        }
+        out.push(comp);
+    }
+    Ok(if out.as_os_str().is_empty() { None } else { Some(out) })
+}
+
+fn extract_zip(archive: &Path, dest: &Path, limits: Limits) -> Result<(), String> {
+    let shown = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| archive.display().to_string());
+    let too_large = || {
+        format!(
+            "{shown} is too large to unpack (the limit is {} files or {} MB).",
+            limits.max_files,
+            limits.max_bytes / (1024 * 1024)
+        )
+    };
+    let file = fs::File::open(archive).map_err(|e| format!("cannot open {}: {e}", archive.display()))?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|_| format!("{shown} is not a valid zip file."))?;
+    if zip.len() > limits.max_files.saturating_mul(2).saturating_add(64) {
+        return Err(too_large());
+    }
+    fs::create_dir_all(dest).map_err(|e| format!("cannot create {}: {e}", dest.display()))?;
+
+    let (mut files, mut bytes) = (0usize, 0u64);
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).map_err(|e| format!("cannot read {shown}: {e}"))?;
+        let name = entry.name().map(|n| n.into_owned()).map_err(|_| format!("{shown} holds a file name Ferrule cannot read."))?;
+        let Some(rel) = safe_entry(&name).map_err(|()| format!("{shown} holds an unsafe path ({name:?}) and cannot be unpacked."))? else {
+            continue;
+        };
+        if entry.unix_mode().is_some_and(|m| m & 0o170_000 == 0o120_000) {
+            return Err(format!("{shown} holds a link ({name:?}). Ferrule will not unpack links."));
+        }
+        let target = dest.join(&rel);
+        if name.ends_with('/') || name.ends_with('\\') {
+            fs::create_dir_all(&target).map_err(|e| format!("cannot unpack {name:?}: {e}"))?;
+            continue;
+        }
+        files += 1;
+        if files > limits.max_files || bytes.saturating_add(entry.size()) > limits.max_bytes {
+            return Err(too_large());
+        }
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|e| format!("cannot unpack {name:?}: {e}"))?;
+        }
+        let mut out = fs::OpenOptions::new().write(true).create_new(true).open(&target).map_err(|e| match e.kind() {
+            io::ErrorKind::AlreadyExists => format!("{shown} lists {name:?} twice."),
+            _ => format!("cannot unpack {name:?}: {e}"),
+        })?;
+        // The header's size can lie, so count what actually comes out.
+        let copied = io::copy(&mut io::Read::take(&mut entry, limits.max_bytes - bytes + 1), &mut out)
+            .map_err(|e| format!("cannot unpack {name:?}: {e}"))?;
+        bytes += copied;
+        if bytes > limits.max_bytes {
+            return Err(too_large());
+        }
+    }
+    Ok(())
+}
+
+/// Where the skills of one request sit on disk, and how to talk about them.
+struct Loaded {
+    /// Removes a download or unpacked archive when dropped. A folder on this PC is used where it is.
+    _keep: Option<Checkout>,
+    root: PathBuf,
+    /// Shown in the preview and in messages.
+    label: String,
+    /// Folder name for a skill at the root.
+    base_name: String,
+}
+
+fn file_label(path: &Path) -> String {
+    path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string())
+}
+
+fn load(fetch: &Fetch, origin: &Origin) -> Result<Loaded, String> {
+    match origin {
+        Origin::Github(src) => {
+            let checkout = clone(fetch, src)?;
+            let root = checkout.root();
+            Ok(Loaded { _keep: Some(checkout), root, label: format!("{}/{}", src.owner, src.repo), base_name: src.repo.clone() })
+        }
+        Origin::Folder(path) => {
+            let label = file_label(path);
+            Ok(Loaded { _keep: None, root: path.clone(), base_name: label.clone(), label })
+        }
+        Origin::Archive(path) => {
+            let checkout = work_checkout(fetch)?;
+            let root = checkout.dir.join("unpacked");
+            extract_zip(path, &root, fetch.limits)?;
+            let stem = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "skill".into());
+            Ok(Loaded { _keep: Some(checkout), root, label: file_label(path), base_name: stem })
+        }
+    }
+}
+
+fn find(origin: &Origin, loaded: &Loaded, explicit_subpath: Option<&str>) -> Result<Vec<FoundSkill>, String> {
+    match origin {
+        Origin::Github(src) => candidates(&loaded.root, src, explicit_subpath),
+        _ => {
+            let named = explicit_subpath.filter(|s| !s.is_empty());
+            pick(&loaded.root, &loaded.base_name, &loaded.label, named, None, "Pick a folder or archive that holds a skill.")
+        }
+    }
+}
+
+/// The origin as it will be recorded.
+fn record_source(origin: &Origin, subpath: &str) -> String {
+    match origin {
+        Origin::Github(src) => describe(src, subpath),
+        Origin::Folder(p) if subpath.is_empty() => p.display().to_string(),
+        Origin::Folder(p) => p.join(subpath).display().to_string(),
+        Origin::Archive(p) if subpath.is_empty() => p.display().to_string(),
+        Origin::Archive(p) => format!("{}!/{subpath}", p.display()),
+    }
 }
 
 // ---- checks before copying ----
@@ -504,20 +703,20 @@ fn shared_status(skill_dir: &Path, dest: &Path) -> SharedStatus {
     }
 }
 
-/// Downloads the repo to a temp folder, lists the skills in it, and deletes the download.
+/// Looks up the skills behind a link, folder or archive and lists them. A download or unpacked
+/// archive is deleted again; nothing is installed.
 pub fn preview(fetch: &Fetch, input: &str, shared_dir: &Path) -> Result<Preview, String> {
-    let src = parse(input)?;
-    let checkout = clone(fetch, &src)?;
-    let root = checkout.root();
-    let skills = candidates(&root, &src, None)?
+    let origin = classify(input)?;
+    let loaded = load(fetch, &origin)?;
+    let skills = find(&origin, &loaded, None)?
         .into_iter()
         .map(|f| {
-            let dir = if f.subpath.is_empty() { root.clone() } else { root.join(&f.subpath) };
+            let dir = if f.subpath.is_empty() { loaded.root.clone() } else { loaded.root.join(&f.subpath) };
             let status = shared_status(&dir, &shared_dir.join(&f.folder));
             PreviewSkill { subpath: f.subpath, folder: f.folder, name: f.name, description: f.description, status }
         })
         .collect();
-    Ok(Preview { source: format!("{}/{}", src.owner, src.repo), skills })
+    Ok(Preview { source: loaded.label.clone(), skills })
 }
 
 // ---- install ----
@@ -572,17 +771,17 @@ pub fn install(fetch: &Fetch, defs: &[HarnessDef], req: &InstallRequest, paths: 
         }
         other => other.clone(),
     };
-    let src = parse(&req.input)?;
+    let origin = classify(&req.input)?;
     // A corrupt record file stops the install before anything is copied.
     ledger::load(paths.ledger)?;
     let mut records = sources::load(paths.sources)?;
 
-    let checkout = clone(fetch, &src)?;
-    let root = checkout.root();
-    let mut found = candidates(&root, &src, req.subpath.as_deref())?;
+    let loaded = load(fetch, &origin)?;
+    let root = loaded.root.clone();
+    let mut found = find(&origin, &loaded, req.subpath.as_deref())?;
     if found.len() > 1 {
         let names: Vec<&str> = found.iter().map(|f| f.name.as_str()).collect();
-        return Err(format!("{}/{} holds {} skills: {}. Choose one.", src.owner, src.repo, found.len(), names.join(", ")));
+        return Err(format!("{} holds {} skills: {}. Choose one.", loaded.label, found.len(), names.join(", ")));
     }
     let skill = found.remove(0);
     let skill_dir = if skill.subpath.is_empty() { root.clone() } else { root.join(&skill.subpath) };
@@ -612,7 +811,7 @@ pub fn install(fetch: &Fetch, defs: &[HarnessDef], req: &InstallRequest, paths: 
             &mut records,
             sources::Record {
                 skill_id: skill_id_text.clone(),
-                source: describe(&src, &skill.subpath),
+                source: record_source(&origin, &skill.subpath),
                 installed_at: sources::now_iso(),
                 content_hash: manage::skill_md_hash(&skill_id)?,
             },

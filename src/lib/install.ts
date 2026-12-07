@@ -1,9 +1,11 @@
 import type { HarnessInfo, InstallRequest, InstallResult, Preview, SharedStatus } from "./types";
 
-/** A quick check so the Look up button only wakes up for something that could be a GitHub link. The backend parses for real. */
+/** A quick check so the Look up button only wakes up for something that could be a GitHub link or a full path
+ *  on this PC. The backend checks for real. */
 export function looksLikeLink(text: string): boolean {
-  const t = text.trim();
+  const t = text.trim().replace(/^(["'])(.*)\1$/, "$2").trim();
   if (t === "") return false;
+  if (/^[A-Za-z]:[\\/]./.test(t) || /^\\\\[^\\]+\\./.test(t)) return true;
   if (/github\.com\//i.test(t)) return true;
   return /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+(@[A-Za-z0-9._ -]+)?$/.test(t);
 }
@@ -65,6 +67,26 @@ async function call<T>(command: string, args: Record<string, unknown>): Promise<
   if (!inTauri()) throw new Error("Installing only works in the Ferrule desktop app.");
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(command, args);
+}
+
+/** Ask Windows for a skill folder. Resolves to undefined when the person cancels. */
+export async function browseFolder(): Promise<string | undefined> {
+  if (!inTauri()) throw new Error("Browsing only works in the Ferrule desktop app.");
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({ directory: true, multiple: false, title: "Choose a skill folder, or a folder of skills" });
+  return typeof picked === "string" ? picked : undefined;
+}
+
+/** Ask Windows for a .zip or .skill file. Resolves to undefined when the person cancels. */
+export async function browseArchive(): Promise<string | undefined> {
+  if (!inTauri()) throw new Error("Browsing only works in the Ferrule desktop app.");
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const picked = await open({
+    multiple: false,
+    title: "Choose a skill archive",
+    filters: [{ name: "Skill archive", extensions: ["zip", "skill"] }],
+  });
+  return typeof picked === "string" ? picked : undefined;
 }
 
 /** Download the repo behind a link and list the skills in it. Installs nothing. */

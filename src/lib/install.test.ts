@@ -28,8 +28,14 @@ describe("looksLikeLink", () => {
     }
   });
 
+  it("accepts full paths on this PC, quoted or not", () => {
+    for (const t of ["C:\\Users\\me\\skill", "C:/Users/me/skill.zip", '"C:\\Users\\me\\my skill"', "\\\\server\\share\\skills"]) {
+      expect(looksLikeLink(t), t).toBe(true);
+    }
+  });
+
   it("rejects empty text and things that are plainly not links", () => {
-    for (const t of ["", "   ", "pdf-review", "just some words", "C:\\Users\\me\\skill"]) {
+    for (const t of ["", "   ", "pdf-review", "just some words", "skill\\sub", "./skill", "C:"]) {
       expect(looksLikeLink(t), t).toBe(false);
     }
   });
