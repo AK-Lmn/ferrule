@@ -1,10 +1,14 @@
+pub mod autoconf;
 pub mod drift;
 pub mod harness;
+pub mod hooks;
+pub mod hookrun;
 pub mod installer;
 pub mod ledger;
 pub mod library;
 pub mod linker;
 pub mod manage;
+pub mod matcher;
 pub mod scan;
 pub mod settings;
 pub mod scanner;
