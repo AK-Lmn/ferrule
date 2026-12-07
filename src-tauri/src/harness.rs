@@ -32,6 +32,9 @@ pub struct HarnessDef {
     pub supports_hooks: HookSupport,
     pub link_mode: LinkMode,
     pub note: Option<&'static str>,
+    /// Folder whose existence means the harness is installed. Ferrule never creates it.
+    #[serde(skip)]
+    pub install_marker: Option<PathBuf>,
 }
 
 pub fn registry(home: &Path) -> Vec<HarnessDef> {
@@ -40,6 +43,11 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
         p.extend(parts);
         p.push("skills");
         p
+    };
+    let at = |parts: &[&str]| {
+        let mut p = home.to_path_buf();
+        p.extend(parts);
+        Some(p)
     };
     vec![
         HarnessDef {
@@ -50,6 +58,7 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
             supports_hooks: HookSupport::Yes,
             link_mode: LinkMode::Junction,
             note: None,
+            install_marker: at(&[".claude"]),
         },
         HarnessDef {
             id: "codex",
@@ -59,6 +68,7 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
             supports_hooks: HookSupport::BestEffort,
             link_mode: LinkMode::Junction,
             note: Some("Also reads the shared .agents folder."),
+            install_marker: at(&[".codex"]),
         },
         HarnessDef {
             id: "opencode",
@@ -68,6 +78,7 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
             supports_hooks: HookSupport::BestEffort,
             link_mode: LinkMode::Junction,
             note: None,
+            install_marker: at(&[".config", "opencode"]),
         },
         HarnessDef {
             id: "antigravity",
@@ -77,6 +88,7 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
             supports_hooks: HookSupport::No,
             link_mode: LinkMode::Copy,
             note: Some("Ignores junctions, so skills must be real copies."),
+            install_marker: at(&[".gemini"]),
         },
         HarnessDef {
             id: "paseo",
@@ -86,6 +98,7 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
             supports_hooks: HookSupport::No,
             link_mode: LinkMode::Junction,
             note: Some("No global skills folder. It reads .agents/skills inside each project."),
+            install_marker: None,
         },
         HarnessDef {
             id: "agents",
@@ -95,6 +108,7 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
             supports_hooks: HookSupport::No,
             link_mode: LinkMode::Junction,
             note: Some("Open convention read by Codex and Paseo."),
+            install_marker: Some(home.to_path_buf()),
         },
     ]
 }
@@ -103,7 +117,9 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
 pub fn apply_settings(mut defs: Vec<HarnessDef>, settings: &crate::settings::Settings) -> Vec<HarnessDef> {
     for def in &mut defs {
         if let Some(dir) = settings.harness_overrides.get(def.id) {
-            def.skills_dir = Some(PathBuf::from(dir));
+            let dir = PathBuf::from(dir);
+            def.install_marker = dir.parent().map(Path::to_path_buf);
+            def.skills_dir = Some(dir);
         }
         if let Some(mode) = settings.link_mode_overrides.get(def.id) {
             def.link_mode = *mode;
@@ -238,6 +254,29 @@ mod tests {
         let codex = out.iter().find(|d| d.id == "codex").unwrap();
         assert_eq!(codex.skills_dir, Some(PathBuf::from("D:/my-codex")));
         assert_eq!(out.iter().find(|d| d.id == "claude-code").unwrap().skills_dir, get("claude-code").skills_dir);
+    }
+
+    #[test]
+    fn a_custom_folder_makes_its_parent_the_install_marker() {
+        let out = apply_settings(
+            defs(),
+            &settings_with(|s| {
+                s.harness_overrides.insert("codex".into(), "D:/tools/codex-skills".into());
+            }),
+        );
+        let codex = out.iter().find(|d| d.id == "codex").unwrap();
+        assert_eq!(codex.install_marker, Some(PathBuf::from("D:/tools")));
+    }
+
+    #[test]
+    fn every_harness_with_a_folder_has_an_install_marker_under_home() {
+        for d in defs() {
+            if d.skills_dir.is_some() {
+                assert!(d.install_marker.is_some(), "{} has no install marker", d.id);
+            }
+        }
+        assert_eq!(get("antigravity").install_marker, Some(Path::new("H").join(".gemini")));
+        assert_eq!(get("agents").install_marker, Some(PathBuf::from("H")));
     }
 
     #[test]

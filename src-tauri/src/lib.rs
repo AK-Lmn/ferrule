@@ -1,6 +1,7 @@
 pub mod harness;
 pub mod library;
 pub mod linker;
+pub mod manage;
 pub mod scan;
 pub mod settings;
 pub mod scanner;
@@ -45,10 +46,34 @@ async fn save_settings(settings: Settings) -> Result<(), String> {
     settings::save(&settings::default_path(&home), &settings, &ids)
 }
 
+/// Turns a skill on in one harness. Returns the link mode actually used.
+#[tauri::command]
+async fn enable_skill(skill_id: String, harness_id: String) -> Result<harness::LinkMode, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, defs) = current(&home)?;
+        manage::enable(&defs, std::path::Path::new(&skill_id), &harness_id)
+    })
+    .await
+    .map_err(|e| format!("enable failed: {e}"))?
+}
+
+/// Turns a skill off in one harness. Returns how many deployments were removed.
+#[tauri::command]
+async fn disable_skill(skill_id: String, harness_id: String) -> Result<usize, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, defs) = current(&home)?;
+        manage::disable(&defs, std::path::Path::new(&skill_id), &harness_id)
+    })
+    .await
+    .map_err(|e| format!("disable failed: {e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, save_settings])
+        .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, save_settings, enable_skill, disable_skill])
         .run(tauri::generate_context!())
         .expect("error while running Ferrule");
 }

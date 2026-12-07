@@ -21,7 +21,7 @@ fn exists_at(p: &Path) -> bool {
     fs::symlink_metadata(p).is_ok()
 }
 
-fn mode_of(kind: LinkKind) -> LinkMode {
+pub(crate) fn mode_of(kind: LinkKind) -> LinkMode {
     match kind {
         LinkKind::Folder => LinkMode::Copy,
         LinkKind::Symlink => LinkMode::Symlink,

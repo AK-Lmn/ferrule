@@ -3,23 +3,30 @@ import { HarnessRail } from "./components/HarnessRail";
 import { SkillRow } from "./components/SkillRow";
 import { StatStrip } from "./components/StatStrip";
 import { duplicateGroupFor, filterSkills, libraryStats } from "./lib/library";
+import { disableSkill, enableSkill, errorText } from "./lib/manage";
 import { scanHarnesses } from "./lib/scan";
-import type { ScanResult } from "./lib/types";
-
-type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; scan: ScanResult };
+import type { HarnessInfo, ScanResult, Skill } from "./lib/types";
 
 export default function App() {
-  const [load, setLoad] = useState<Load>({ state: "loading" });
+  // The last good scan stays on screen while a rescan or a toggle runs, so the list never blanks.
+  const [scan, setScan] = useState<ScanResult | undefined>();
+  const [scanning, setScanning] = useState(true);
+  const [scanError, setScanError] = useState<string | undefined>();
+  const [actionError, setActionError] = useState<string | undefined>();
+  const [busyKey, setBusyKey] = useState<string | undefined>();
   const [query, setQuery] = useState("");
   const [harnessId, setHarnessId] = useState<string | undefined>();
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
 
   const rescan = useCallback(async () => {
-    setLoad({ state: "loading" });
+    setScanning(true);
     try {
-      setLoad({ state: "ready", scan: await scanHarnesses() });
+      setScan(await scanHarnesses());
+      setScanError(undefined);
     } catch (e) {
-      setLoad({ state: "error", message: e instanceof Error ? e.message : String(e) });
+      setScanError(errorText(e));
+    } finally {
+      setScanning(false);
     }
   }, []);
 
@@ -27,7 +34,23 @@ export default function App() {
     void rescan();
   }, [rescan]);
 
-  const scan = load.state === "ready" ? load.scan : undefined;
+  const toggle = useCallback(
+    async (skill: Skill, harness: HarnessInfo, turnOn: boolean) => {
+      setBusyKey(`${skill.id}|${harness.id}`);
+      setActionError(undefined);
+      try {
+        if (turnOn) await enableSkill(skill.id, harness.id);
+        else await disableSkill(skill.id, harness.id);
+      } catch (e) {
+        setActionError(`${skill.name} in ${harness.displayName}: ${errorText(e)}`);
+      } finally {
+        setBusyKey(undefined);
+        await rescan();
+      }
+    },
+    [rescan],
+  );
+
   const duplicateIds = useMemo(() => new Set(scan?.duplicates.flatMap((g) => g.skillIds) ?? []), [scan]);
   const visible = useMemo(
     () => (scan ? filterSkills(scan.skills, { query, harnessId, onlyDuplicates, duplicateIds }) : []),
@@ -43,18 +66,34 @@ export default function App() {
           <button
             type="button"
             onClick={() => void rescan()}
-            disabled={load.state === "loading"}
+            disabled={scanning || busyKey !== undefined}
             className="border border-line px-3 py-1 text-text hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40"
           >
-            {load.state === "loading" ? "Scanning" : "Rescan"}
+            {scanning ? "Scanning" : "Rescan"}
           </button>
         </div>
       </header>
 
-      {load.state === "error" && (
+      {scanError && (
         <div role="alert" className="border border-signal bg-panel p-4">
           <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Scan failed</p>
-          <p className="mt-1 text-dim">{load.message}</p>
+          <p className="mt-1 text-dim">{scanError}</p>
+        </div>
+      )}
+
+      {actionError && (
+        <div role="alert" className="flex items-start justify-between gap-4 border border-signal bg-panel p-4">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Could not change that</p>
+            <p className="mt-1 text-dim">{actionError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(undefined)}
+            className="border border-line px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.1em] hover:bg-panel-2"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -93,14 +132,22 @@ export default function App() {
               </div>
               {scan.harnesses.every((h) => !h.detected) ? (
                 <p className="border border-line bg-panel p-6 text-dim">
-                  No harness skills folders found on this PC. Install a harness or add a custom folder in a later version.
+                  No harness skills folders found on this PC. Install a harness, or point Ferrule at a custom folder in settings.
                 </p>
               ) : visible.length === 0 ? (
                 <p className="border border-line bg-panel p-6 text-dim">No skills match.</p>
               ) : (
                 <ul className="min-h-0 flex-1 overflow-y-auto border border-line bg-panel">
                   {visible.map((s) => (
-                    <SkillRow key={s.id} skill={s} harnesses={scan.harnesses} duplicate={duplicateGroupFor(s.id, scan.duplicates)} />
+                    <SkillRow
+                      key={s.id}
+                      skill={s}
+                      allSkills={scan.skills}
+                      harnesses={scan.harnesses}
+                      duplicate={duplicateGroupFor(s.id, scan.duplicates)}
+                      busyKey={busyKey}
+                      onToggle={(skill, harness, on) => void toggle(skill, harness, on)}
+                    />
                   ))}
                 </ul>
               )}
@@ -109,7 +156,7 @@ export default function App() {
         </>
       )}
 
-      {load.state === "loading" && !scan && <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-dim">Scanning harness folders…</p>}
+      {scanning && !scan && <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-dim">Scanning harness folders…</p>}
     </div>
   );
 }
