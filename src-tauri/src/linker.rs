@@ -126,6 +126,44 @@ pub fn convert(source: &Path, dest: &Path, to: LinkMode) -> Result<LinkMode, Str
     })
 }
 
+/// Replaces the copy at `dest` with a fresh copy of `source`. The new copy is built next to the
+/// old one first, so a failure leaves the old copy in place.
+pub fn refresh_copy(source: &Path, dest: &Path) -> Result<(), String> {
+    if !source.join("SKILL.md").is_file() {
+        return Err(format!("{} is not a skill folder (no SKILL.md)", source.display()));
+    }
+    match kind_of(dest) {
+        Ok(LinkKind::Folder) if dest.join("SKILL.md").is_file() => {}
+        Ok(LinkKind::Folder) => return Err(format!("{} is not a skill folder", dest.display())),
+        Ok(_) => return Err(format!("{} is a link, not a copy", dest.display())),
+        Err(e) => return Err(format!("{} is missing: {e}", dest.display())),
+    }
+    let sibling = |suffix: &str| {
+        let mut name = dest.file_name().expect("dest has a name").to_os_string();
+        name.push(suffix);
+        dest.with_file_name(name)
+    };
+    let (fresh, old) = (sibling(".ferrule-tmp"), sibling(".ferrule-old"));
+    for stale in [&fresh, &old] {
+        if exists_at(stale) {
+            fs::remove_dir_all(stale).map_err(|e| format!("cannot clear {}: {e}", stale.display()))?;
+        }
+    }
+    if let Err(e) = copy_tree(source, &fresh, 0) {
+        let _ = fs::remove_dir_all(&fresh);
+        return Err(format!("cannot copy {}: {e}", source.display()));
+    }
+    // Swap: old copy aside, new copy in, then drop the old one. Undo the first step if the second fails.
+    fs::rename(dest, &old).map_err(|e| format!("cannot move {} aside: {e}", dest.display()))?;
+    if let Err(e) = fs::rename(&fresh, dest) {
+        let _ = fs::rename(&old, dest);
+        let _ = fs::remove_dir_all(&fresh);
+        return Err(format!("cannot put the new copy at {}: {e}", dest.display()));
+    }
+    let _ = fs::remove_dir_all(&old);
+    Ok(())
+}
+
 /// Hash over every file's relative path and bytes, independent of directory order.
 pub fn tree_hash(dir: &Path) -> io::Result<String> {
     let mut files = Vec::new();
@@ -638,6 +676,54 @@ mod tests {
         let before = tree_hash(&a).unwrap();
         fs::rename(a.join("tools/run.py"), a.join("tools/go.py")).unwrap();
         assert_ne!(before, tree_hash(&a).unwrap());
+    }
+
+    // ---- refresh_copy ----
+
+    #[test]
+    fn refresh_brings_a_stale_copy_up_to_date_including_deletions() {
+        let t = TempDir::new().unwrap();
+        let src = make_skill(t.path(), "alpha");
+        let dest = t.path().join("h").join("alpha");
+        link(&src, &dest, LinkMode::Copy).unwrap();
+        fs::write(src.join("tools/run.py"), "print('v2')\n").unwrap();
+        fs::write(src.join("new.md"), "new").unwrap();
+        fs::remove_file(src.join("tools/inner/data.txt")).unwrap();
+        refresh_copy(&src, &dest).unwrap();
+        assert!(same_files(&src, &dest));
+        assert!(dest.join("new.md").is_file());
+        assert!(!dest.join("tools/inner/data.txt").exists());
+        assert_eq!(verify(&src, &dest, LinkMode::Copy), Ok(()));
+    }
+
+    #[test]
+    fn refresh_leaves_no_temp_folder_behind() {
+        let t = TempDir::new().unwrap();
+        let src = make_skill(t.path(), "alpha");
+        let h = t.path().join("h");
+        link(&src, &h.join("alpha"), LinkMode::Copy).unwrap();
+        refresh_copy(&src, &h.join("alpha")).unwrap();
+        let names: Vec<_> = fs::read_dir(&h).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names.len(), 1, "found {names:?}");
+    }
+
+    #[test]
+    fn refresh_refuses_a_link_a_missing_dest_and_a_non_skill_source() {
+        let t = TempDir::new().unwrap();
+        let src = make_skill(t.path(), "alpha");
+        let linked = t.path().join("h").join("linked");
+        link(&src, &linked, LinkMode::Junction).unwrap();
+        assert!(refresh_copy(&src, &linked).is_err());
+        assert_eq!(kind_of(&linked).unwrap(), LinkKind::Junction);
+
+        assert!(refresh_copy(&src, &t.path().join("h").join("nope")).is_err());
+
+        let copy = t.path().join("h").join("alpha");
+        link(&src, &copy, LinkMode::Copy).unwrap();
+        let bad = t.path().join("bad");
+        fs::create_dir_all(&bad).unwrap();
+        assert!(refresh_copy(&bad, &copy).is_err());
+        assert!(copy.join("SKILL.md").is_file(), "old copy must survive a refused refresh");
     }
 
     #[test]
