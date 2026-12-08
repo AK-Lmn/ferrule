@@ -95,3 +95,30 @@ describe("README logo", () => {
     expect(readme).toMatch(/<img [^>]*alt="Ferrule"/);
   });
 });
+
+describe("updater config", () => {
+  const overlay = () => JSON.parse(read("../src-tauri/tauri.updater.conf.json"));
+  const latest = "https://github.com/AK-Lmn/ferrule/releases/latest/download/latest.json";
+
+  it("keeps updater settings out of the main config, so local builds need no signing key", () => {
+    expect(conf.plugins?.updater).toBeUndefined();
+    expect(bundle.createUpdaterArtifacts).toBeUndefined();
+  });
+  it("has an overlay that signs the installer and reads latest.json from the newest published release", () => {
+    const o = overlay();
+    expect(o.bundle.createUpdaterArtifacts).toBe(true);
+    expect(o.plugins.updater.endpoints).toEqual([latest]);
+  });
+  it("installs updates with the passive installer window", () => {
+    expect(overlay().plugins.updater.windows.installMode).toBe("passive");
+  });
+  it("holds the public key as text, empty until the signing key exists", () => {
+    const key = overlay().plugins.updater.pubkey;
+    expect(typeof key).toBe("string");
+    if (key) expect(key).toMatch(/^[A-Za-z0-9+/=]+$/);
+  });
+  it("lets the window use the updater", () => {
+    const cap = JSON.parse(read("../src-tauri/capabilities/default.json"));
+    expect(cap.permissions).toContain("updater:default");
+  });
+});

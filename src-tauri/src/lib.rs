@@ -16,6 +16,7 @@ pub mod settings;
 pub mod scanner;
 pub mod sharpen;
 pub mod sources;
+pub mod updater;
 
 use settings::Settings;
 use std::path::PathBuf;
@@ -312,10 +313,23 @@ async fn forget_deployment(dest: String) -> Result<(), String> {
     .map_err(|e| format!("forget failed: {e}"))?
 }
 
+/// Whether this build carries an updater key and endpoint. Local and unsigned builds do not.
+#[tauri::command]
+fn updater_available(app: tauri::AppHandle) -> bool {
+    updater::configured(app.config().plugins.0.get("updater"))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            #[cfg(desktop)]
+            if updater::configured(app.config().plugins.0.get("updater")) {
+                app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, get_settings_view, save_settings,
             enable_skill,
             disable_skill,
@@ -333,7 +347,8 @@ pub fn run() {
             revert_sharpen,
             check_drift,
             repair_drift,
-            forget_deployment
+            forget_deployment,
+            updater_available
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ferrule");
