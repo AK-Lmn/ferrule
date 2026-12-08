@@ -1,0 +1,95 @@
+name: Release
+
+# Push a tag such as v1.0.0 to build the Windows installer and attach it to a draft release.
+# Run it by hand (Actions tab, Run workflow) to build without touching any release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Check versions
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ($env:REF_TYPE -eq 'tag') { node scripts/release-version.mjs $env:REF_NAME } else { node scripts/release-version.mjs }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Install packages
+        run: pnpm install --frozen-lockfile
+
+      - name: Frontend tests
+        run: pnpm test
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: Build installer
+        run: pnpm build:app --bundles nsis
+
+      - name: Collect installer and checksum
+        run: |
+          $out = 'release-out'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $found = Get-ChildItem -Recurse src-tauri/target/release/bundle/nsis -Filter '*-setup.exe'
+          if (-not $found) { throw 'no NSIS installer was built' }
+          Copy-Item $found.FullName $out
+          $lines = Get-ChildItem $out -Filter '*.exe' | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+          [IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS.txt'), (($lines -join "`n") + "`n"))
+          Get-Content (Join-Path $out 'SHA256SUMS.txt')
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ferrule-windows
+          path: release-out/*
+          if-no-files-found: error
+
+      - name: Attach to a draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $tags = gh release list --limit 200 --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($tags -notcontains $env:TAG) {
+            gh release create $env:TAG --draft --generate-notes --title "Ferrule $env:TAG"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          gh release upload $env:TAG (Get-ChildItem release-out).FullName --clobber
+          if ($LASTEXITCODE -ne 0) { exit 1 }

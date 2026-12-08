@@ -75,6 +75,10 @@ pnpm build:app --bundles nsis
 
 The installer is written to `src-tauri/target/release/bundle/nsis`. It installs for the current user and needs no admin rights.
 
+## Releases
+
+Pushing a tag such as `v1.0.0` builds the Windows installer on GitHub and attaches it, with a checksum file, to a draft release. The tag has to match the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, or the run stops before building. You can also run the workflow by hand from the Actions tab to build without releasing.
+
 ## Tests
 
 ```powershell
