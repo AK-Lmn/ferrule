@@ -66,6 +66,18 @@ export function checkMessage(r: CheckResult): string {
   }
 }
 
+// The plugin's raw message when latest.json is missing (no published release yet) or unreadable,
+// and the usual shapes of a failed request.
+const NO_UPDATE_INFO = /valid release JSON|error sending request|network error|dns error|timed out/i;
+
+/** What a failed manual check says. The raw error goes to the console. */
+export function checkErrorText(raw: string): string {
+  if (NO_UPDATE_INFO.test(raw)) {
+    return "No update information found. You may be offline, or no release has been published yet.";
+  }
+  return `Could not check for updates: ${raw}`;
+}
+
 const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 /** The real Tauri calls. The plugin is only loaded when the build has an updater. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEvent, checkMessage, findUpdate, progressText, startProgress, type UpdateDeps } from "./update";
+import { applyEvent, checkErrorText, checkMessage, findUpdate, progressText, startProgress, type UpdateDeps } from "./update";
 
 const fakeUpdate = { version: "1.0.1", body: "Fixes the scan", downloadAndInstall: async () => {} };
 
@@ -70,6 +70,21 @@ describe("download progress", () => {
   });
   it("says it is starting before any bytes arrive", () => {
     expect(progressText(startProgress())).toBe("Starting download");
+  });
+});
+
+describe("checkErrorText", () => {
+  const plain = "No update information found. You may be offline, or no release has been published yet.";
+  it("explains a missing or unreadable latest.json in plain words", () => {
+    expect(checkErrorText("Could not fetch a valid release JSON from the remote")).toBe(plain);
+  });
+  it("treats network failures the same way", () => {
+    expect(checkErrorText("error sending request for url (https://github.com/x/latest.json)")).toBe(plain);
+    expect(checkErrorText("Network Error: dns error: no such host is known")).toBe(plain);
+    expect(checkErrorText("operation timed out")).toBe(plain);
+  });
+  it("keeps any other error, with a lead-in", () => {
+    expect(checkErrorText("signature mismatch")).toBe("Could not check for updates: signature mismatch");
   });
 });
 

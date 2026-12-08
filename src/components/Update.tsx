@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../lib/manage";
 import {
   applyEvent,
+  checkErrorText,
   checkMessage,
   findUpdate,
   progressText,
@@ -97,8 +98,10 @@ export function UpdateCheck() {
     try {
       setResult(await findUpdate(tauriUpdateDeps()));
     } catch (e) {
+      const raw = errorText(e);
+      console.warn("update check failed:", raw);
       setResult(undefined);
-      setError(errorText(e));
+      setError(checkErrorText(raw));
     } finally {
       setChecking(false);
     }
@@ -116,7 +119,7 @@ export function UpdateCheck() {
           {result ? checkMessage(result) : ""}
         </span>
       </div>
-      {error && <p className="mt-2 text-signal">Could not check for updates: {error}</p>}
+      {error && <p className="mt-2 text-signal">{error}</p>}
       {result?.kind === "available" && <InstallControls version={result.version} update={result.update} />}
     </section>
   );
