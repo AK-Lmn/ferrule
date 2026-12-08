@@ -1,7 +1,89 @@
 import { describe, expect, it } from "vitest";
-import { applyEvent, checkErrorText, checkMessage, findUpdate, progressText, startProgress, type UpdateDeps } from "./update";
+import {
+  applyEvent,
+  checkErrorText,
+  checkMessage,
+  findUpdate,
+  progressText,
+  stageUpdate,
+  startProgress,
+  type PendingUpdate,
+  type UpdateDeps,
+} from "./update";
 
-const fakeUpdate = { version: "1.0.1", body: "Fixes the scan", downloadAndInstall: async () => {} };
+const fakeUpdate: PendingUpdate = {
+  version: "1.0.1",
+  body: "Fixes the scan",
+  downloadAndInstall: async () => {},
+  download: async () => {},
+  install: async () => {},
+};
+
+/** An update that records what was called, in order. */
+function recorder(over: Partial<PendingUpdate> = {}) {
+  const calls: string[] = [];
+  const update: PendingUpdate = {
+    ...fakeUpdate,
+    download: async () => {
+      calls.push("download");
+    },
+    install: async () => {
+      calls.push("install");
+    },
+    ...over,
+  };
+  let onClose: (() => Promise<void>) | undefined;
+  const hookClose = async (h: () => Promise<void>) => {
+    calls.push("hook");
+    onClose = h;
+    return () => {
+      calls.push("unhook");
+    };
+  };
+  return { calls, update, hookClose, close: () => onClose?.() };
+}
+
+describe("stageUpdate", () => {
+  it("downloads first and only then waits for Ferrule to close", async () => {
+    const r = recorder();
+    await stageUpdate(r.update, r.hookClose, () => true);
+    expect(r.calls).toEqual(["download", "hook"]);
+  });
+  it("installs when Ferrule closes", async () => {
+    const r = recorder();
+    await stageUpdate(r.update, r.hookClose, () => true);
+    await r.close();
+    expect(r.calls).toEqual(["download", "hook", "install"]);
+  });
+  it("skips the install on close when automatic installs were turned off since", async () => {
+    const r = recorder();
+    await stageUpdate(r.update, r.hookClose, () => false);
+    await r.close();
+    expect(r.calls).toEqual(["download", "hook"]);
+  });
+  it("lets Ferrule close even when the install fails", async () => {
+    const r = recorder({ install: async () => Promise.reject(new Error("signature mismatch")) });
+    await stageUpdate(r.update, r.hookClose, () => true);
+    await expect(r.close()).resolves.toBeUndefined();
+  });
+  it("hooks nothing when the download fails", async () => {
+    const r = recorder({ download: async () => Promise.reject(new Error("offline")) });
+    await expect(stageUpdate(r.update, r.hookClose, () => true)).rejects.toThrow("offline");
+    expect(r.calls).toEqual([]);
+  });
+  it("can be cancelled, which stops the install on close", async () => {
+    const r = recorder();
+    const staged = await stageUpdate(r.update, r.hookClose, () => true);
+    staged.cancel();
+    expect(r.calls).toEqual(["download", "hook", "unhook"]);
+  });
+  it("can install right away", async () => {
+    const r = recorder();
+    const staged = await stageUpdate(r.update, r.hookClose, () => true);
+    await staged.installNow();
+    expect(r.calls).toEqual(["download", "hook", "install"]);
+  });
+});
 
 function deps(over: Partial<UpdateDeps> = {}): UpdateDeps {
   return {

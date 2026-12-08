@@ -11,7 +11,37 @@ export type PendingUpdate = {
   version: string;
   body?: string;
   downloadAndInstall: (onEvent?: (e: DownloadEvent) => void) => Promise<void>;
+  download: (onEvent?: (e: DownloadEvent) => void) => Promise<void>;
+  /** Runs the downloaded installer. On Windows this closes Ferrule. */
+  install: () => Promise<void>;
 };
+
+/** Runs a handler when the user closes the window, and returns a call that stops listening. */
+export type CloseHook = (handler: () => Promise<void>) => Promise<() => void>;
+
+export type Staged = { installNow: () => Promise<void>; cancel: () => void };
+
+/**
+ * Downloads the update now and installs it when Ferrule closes. `wanted` is read at close time, so
+ * turning automatic installs off in Settings stops it. A failed install never keeps the window open.
+ */
+export async function stageUpdate(
+  update: PendingUpdate,
+  hookClose: CloseHook,
+  wanted: () => boolean,
+  onEvent?: (e: DownloadEvent) => void,
+): Promise<Staged> {
+  await update.download(onEvent);
+  const unhook = await hookClose(async () => {
+    if (!wanted()) return;
+    try {
+      await update.install();
+    } catch (e) {
+      console.warn("update install on close failed:", e);
+    }
+  });
+  return { installNow: () => update.install(), cancel: unhook };
+}
 
 export type UpdateDeps = {
   inTauri: boolean;
@@ -79,6 +109,19 @@ export function checkErrorText(raw: string): string {
 }
 
 const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+/** Installs on window close. Needs core:window:allow-destroy, since the close then goes through the page. */
+export const tauriCloseHook: CloseHook = async (handler) => {
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  return getCurrentWindow().onCloseRequested(() => handler());
+};
+
+/** The running version, or undefined outside the desktop app. */
+export async function appVersion(): Promise<string | undefined> {
+  if (!inTauri()) return undefined;
+  const { getVersion } = await import("@tauri-apps/api/app");
+  return getVersion();
+}
 
 /** The real Tauri calls. The plugin is only loaded when the build has an updater. */
 export function tauriUpdateDeps(): UpdateDeps {
