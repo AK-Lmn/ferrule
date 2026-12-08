@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>Ferrule app icon</title>
+<rect width="256" height="256" rx="56" fill="#15181D"/>
+<g transform="translate(10.24 10.24) scale(0.92)">
+<path fill="#FFFFFF" d="M64 44H123V80H130.67A20 20 0 1 1 130.67 96H123V142.62A30 30 0 1 0 123 193.38V212H64A20 20 0 0 1 44 192V64A20 20 0 0 1 64 44Z"/>
+<path fill="#C9801E" d="M133 44H192A20 20 0 0 1 212 64V192A20 20 0 0 1 192 212H133V176H125.33A20 20 0 1 1 125.33 160H133V113.38A30 30 0 1 0 133 62.62Z"/>
+</g>
+</svg>
