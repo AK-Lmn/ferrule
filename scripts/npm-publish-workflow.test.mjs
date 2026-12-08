@@ -82,7 +82,7 @@ describe("publish job", () => {
   });
   it("uses a setup-node that no longer writes the always-auth setting npm warns about", () => {
     const node = steps.find((s) => s.uses?.startsWith("actions/setup-node@"));
-    expect(node.uses).toBe("actions/setup-node@v6");
+    expect(node.uses).toBe("actions/setup-node@v7");
   });
   it("skips a version that is already on npm, so the hand-made first publish and reruns do not fail", () => {
     const publish = stepAt(/npm publish/);
