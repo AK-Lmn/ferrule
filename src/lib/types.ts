@@ -173,3 +173,37 @@ export interface TestMatch {
   reason: string;
   score: number;
 }
+
+export type SharpenState = "plain" | "sharpened" | "edited";
+
+/** A skill whose description a harness matches prompts against. */
+export interface SharpenItem {
+  /** Real folder of the skill. */
+  id: string;
+  name: string;
+  description: string;
+  /** Harnesses that match it by description. */
+  matchedBy: string[];
+  /** Every harness that has it. */
+  usedBy: string[];
+  keywords: number;
+  muted: boolean;
+  state: SharpenState;
+}
+
+export interface SharpenPreview {
+  current: string;
+  proposed: string;
+  changed: boolean;
+  reason: string | null;
+  note: string | null;
+  keywordsUsed: string[];
+  keywordsDropped: string[];
+  baseHash: string;
+}
+
+export interface SharpenApplied {
+  backup: string;
+  refreshed: string[];
+  skippedCopies: string[];
+}

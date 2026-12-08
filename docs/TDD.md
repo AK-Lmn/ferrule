@@ -304,7 +304,7 @@ Auto-trigger. What is built, and what each harness honestly gets.
 - **Files in `%APPDATA%\Ferrule`:** `auto.json` (per harness: enabled, skills folder), `triggers.json` (rules by lowercase skill name), `hook-state.json` (dedupe). Rules live here, never inside a skill folder. Saving rules validates regex, caps at 50 rules of 200 characters, drops duplicates, and removes an entry that is empty and not muted. A corrupt file is never overwritten.
 - **Auto screen** (AutoPanel.tsx, auto.ts; commands `get_auto_view`, `set_auto`, `test_auto_prompt`, `get_triggers`, `save_triggers`). Harness cards with Turn on / Turn off / Repair, a "Try a prompt" box that shows what would load or suggest with the saved rules (it works before auto-trigger is on and sends nothing anywhere), and a per-skill rules editor. Looking at the screen writes nothing.
 - **Packaging.** With `--no-bundle` the hook sits next to `ferrule.exe`, and the screen refuses to switch on if it is missing. Shipping it inside the installer needs `bundle.externalBin`; that belongs to v1.0.
-- **Still to build for v0.3:** description sharpening for Codex, Antigravity and Paseo, which edits users' SKILL.md files and so needs a preview, a backup and consent.
+- **Still to build for v0.3:** nothing planned. Description sharpening (below) was the last slice.
 
 ### OpenCode plugin (opencode.rs, plugins/opencode-server.js)
 
@@ -323,3 +323,19 @@ What Ferrule does:
 - **Not covered:** the title-generation request (a different kind of request, so it gets nothing, on purpose); sub-agent sessions are matched like any other prompt; OpenCode 1.
 
 Verified against the real OpenCode 2.4.4 in a fake home (paths overridden, real config untouched): it loaded the plugin, the prompt hook called the hook program with the prompt, and a mock model server received the skill text in the system message of the agent request, with the user message unchanged. Repeat this after an OpenCode update, since the V2 plugin API is still moving. Note that `opencode run` starts a background service; stop it with `opencode service stop` (with the same overridden paths) or it keeps the fake home locked.
+
+### Description sharpening (sharpen.rs, SharpenPanel.tsx, sharpen.ts)
+
+Codex, Antigravity and Paseo have no hook, so they pick a skill by matching the prompt against its `description`. Sharpening adds the keywords the person already saved for a skill to the end of that description. It uses no model and guesses nothing: the only words added are ones the person wrote in Edit rules.
+
+- **The change.** One closing sentence: `Use when the user mentions: acme memo, board paper.` An earlier sentence of this form is replaced, never stacked. Keywords the description already says (whole words, any case) are skipped. The result is capped at 1024 characters (Codex rejects longer); keywords that do not fit are dropped from the end and the preview says which. A skill with no description gets one from its first line of text; a file with no `---` header, an unclosed header, an inline `#` comment, or a quoted description using escapes other than `\"` and `\` is refused and left alone.
+- **Quoting.** The sentence contains a colon, which a plain YAML value cannot hold, so a plain description is written in double quotes (the preview says so). Single and double quoted descriptions keep their style. A multi-line block or continued description becomes one line. Everything else in the file, including the BOM, line endings and every other header key, stays byte for byte.
+- **Preview first.** `preview_sharpen` reads and computes and writes nothing, not even Ferrule's own folder. It returns the description now and after, the keywords used and left out, and a hash of the file it read.
+- **Consent and backup.** `apply_sharpen` takes that hash and refuses if the file changed since the preview. It saves the whole file as `%APPDATA%\Ferrule\backups\sharpen\<folder>-<id>\NNN-SKILL.md` (a new numbered file for every change), writes through a temp file and rename, then records the original description entry in `sharpen.json`. Anything that can fail comes before the file is touched, and if recording fails the file is put back. A corrupt `sharpen.json` is reported and left alone.
+- **Undo** puts back the exact original description entry text, or removes the line if sharpening had added it. It refuses if the description was edited after Ferrule wrote it, and says where the earlier file is saved. Edits to the rest of the file are kept. Undo also takes its own backup.
+- **Which file.** The skill's real folder, found through links. If Claude Code or OpenCode read the same file through a link they see the new description too, and the preview says so. Skills whose only harnesses are Claude Code or OpenCode are not listed, since those have the hook.
+- **Antigravity copies.** A copy Ferrule made (recorded in `deployments.json`, mode copy) that matched its source before the change is refreshed afterwards, so Drift does not report it stale. A copy with edits of its own is left alone and reported.
+- **Muted skills** are never sharpened, since muted means the person does not want it firing.
+- **Safety.** The commands only act on ids from the scan list (`sharpen::find`), so a request cannot point at an arbitrary file.
+
+Verified: 51 Rust tests for the text rewrite, backup, undo, copies and list; frontend helpers tested; an end-to-end run of the release exe against the fake home. Not verified: that Codex or Antigravity then match the skill more often. Whether they do depends on their own matching, which Ferrule cannot observe.

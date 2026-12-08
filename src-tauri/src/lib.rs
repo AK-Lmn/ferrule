@@ -14,6 +14,7 @@ pub mod matcher;
 pub mod scan;
 pub mod settings;
 pub mod scanner;
+pub mod sharpen;
 pub mod sources;
 
 use settings::Settings;
@@ -201,6 +202,74 @@ async fn save_triggers(name: String, triggers: matcher::Triggers) -> Result<auto
     .map_err(|e| format!("could not save the rules: {e}"))?
 }
 
+/// The skills whose descriptions harnesses match prompts against, with the person's rules and sharpen state.
+fn sharpen_items(home: &std::path::Path) -> Result<(Vec<sharpen::Item>, std::path::PathBuf, autoconf::TriggerFile), String> {
+    let (_, defs) = current(home)?;
+    let dir = autoconf::ferrule_dir(home);
+    let triggers = autoconf::load_triggers(&dir)?;
+    let scanned = scan::scan_defs(defs.clone());
+    let items = sharpen::list(&scanned.skills, &defs, &triggers.skills, &dir);
+    Ok((items, dir, triggers))
+}
+
+/// Skills a sharpened description would help (Codex, Antigravity, the shared folder). Read-only.
+#[tauri::command]
+async fn list_sharpen() -> Result<Vec<sharpen::Item>, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || sharpen_items(&home).map(|(items, _, _)| items))
+        .await
+        .map_err(|e| format!("could not list skills: {e}"))?
+}
+
+/// What sharpening one skill would change. Writes nothing.
+#[tauri::command]
+async fn preview_sharpen(skill_id: String) -> Result<sharpen::Preview, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (items, dir, triggers) = sharpen_items(&home)?;
+        let item = sharpen::find(&items, &skill_id)?;
+        if item.muted {
+            return Err("This skill is muted, so Ferrule leaves its description alone.".into());
+        }
+        let keywords = sharpen::keywords_for(&triggers.skills, &item.name);
+        sharpen::preview(std::path::Path::new(&item.id), &keywords, &dir)
+    })
+    .await
+    .map_err(|e| format!("preview failed: {e}"))?
+}
+
+/// Writes the sharpened description after saving a backup. `base_hash` comes from the preview that was shown.
+#[tauri::command]
+async fn apply_sharpen(skill_id: String, base_hash: String) -> Result<sharpen::Applied, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (items, dir, triggers) = sharpen_items(&home)?;
+        let item = sharpen::find(&items, &skill_id)?;
+        if item.muted {
+            return Err("This skill is muted, so Ferrule leaves its description alone.".into());
+        }
+        let keywords = sharpen::keywords_for(&triggers.skills, &item.name);
+        let records = ledger::load(&ledger::default_path(&home))?;
+        sharpen::apply(std::path::Path::new(&item.id), &keywords, &base_hash, &dir, &records)
+    })
+    .await
+    .map_err(|e| format!("sharpen failed: {e}"))?
+}
+
+/// Puts a skill's original description back.
+#[tauri::command]
+async fn revert_sharpen(skill_id: String) -> Result<sharpen::Applied, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (items, dir, _) = sharpen_items(&home)?;
+        let item = sharpen::find(&items, &skill_id)?;
+        let records = ledger::load(&ledger::default_path(&home))?;
+        sharpen::revert(std::path::Path::new(&item.id), &dir, &records)
+    })
+    .await
+    .map_err(|e| format!("undo failed: {e}"))?
+}
+
 /// Compares every deployment Ferrule recorded with what is on disk. Read-only.
 #[tauri::command]
 async fn check_drift() -> Result<Vec<drift::DriftItem>, String> {
@@ -258,6 +327,10 @@ pub fn run() {
             test_auto_prompt,
             get_triggers,
             save_triggers,
+            list_sharpen,
+            preview_sharpen,
+            apply_sharpen,
+            revert_sharpen,
             check_drift,
             repair_drift,
             forget_deployment

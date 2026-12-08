@@ -63,7 +63,7 @@ pub fn state_path(dir: &Path) -> PathBuf {
 }
 
 /// A missing file is the default. A corrupt one is an error and is left alone.
-fn load<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> Result<T, String> {
+pub(crate) fn load<T: for<'de> Deserialize<'de> + Default>(path: &Path) -> Result<T, String> {
     match fs::read_to_string(path) {
         Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{} is not valid JSON: {e}", path.display())),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(T::default()),

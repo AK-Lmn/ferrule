@@ -17,6 +17,7 @@ import {
 } from "../lib/auto";
 import { errorText } from "../lib/manage";
 import type { AutoView, Skill, TestMatch, TriggerFile, Triggers } from "../lib/types";
+import { SharpenPanel } from "./SharpenPanel";
 
 interface Props {
   skills: Skill[];
@@ -243,6 +244,8 @@ export function AutoPanel({ skills, onClose }: Props) {
           </div>
         )}
       </section>
+
+      <SharpenPanel triggers={triggers} />
 
       <section className="border border-line bg-panel">
         <h2 className="border-b border-line px-4 py-2 font-mono text-[11px] uppercase tracking-[0.1em]">Rules per skill</h2>
