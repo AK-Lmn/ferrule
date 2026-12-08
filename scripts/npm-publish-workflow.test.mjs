@@ -32,7 +32,7 @@ describe("publish job", () => {
   it("is the only job", () => {
     expect(Object.keys(wf.jobs)).toEqual(["publish"]);
   });
-  it("may mint an OIDC token for npm provenance, and only reads the repository", () => {
+  it("may mint an OIDC token for trusted publishing, and only reads the repository", () => {
     expect(job.permissions).toEqual({ contents: "read", "id-token": "write" });
   });
   it("pins every action to a version", () => {
@@ -62,21 +62,37 @@ describe("publish job", () => {
     expect(t).toBeGreaterThanOrEqual(0);
     expect(t).toBeLessThan(at(/npm publish/));
   });
-  it("publishes from the npm folder with provenance, public access and the token secret", () => {
+  it("publishes from the npm folder with public access", () => {
     const publish = stepAt(/npm publish/);
     expect(publish["working-directory"]).toBe("npm");
-    expect(publish.run).toMatch(/--provenance/);
     expect(publish.run).toMatch(/--access public/);
-    expect(publish.env.NODE_AUTH_TOKEN).toBe("${{ secrets.NPM_TOKEN }}");
+  });
+  it("uses npm trusted publishing, so no npm token is stored or passed anywhere", () => {
+    expect(text).not.toMatch(/NPM_TOKEN/);
+    expect(text).not.toMatch(/NODE_AUTH_TOKEN/);
+    expect(job.permissions["id-token"]).toBe("write");
+  });
+  it("runs on a GitHub-hosted runner, the only kind trusted publishing accepts", () => {
+    expect(job["runs-on"]).toBe("ubuntu-latest");
+  });
+  it("makes sure npm is new enough for trusted publishing (11.5.1 or later)", () => {
+    const i = at(/npm install -g npm@11/);
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(i).toBeLessThan(at(/npm publish/));
+  });
+  it("uses a setup-node that no longer writes the always-auth setting npm warns about", () => {
+    const node = steps.find((s) => s.uses?.startsWith("actions/setup-node@"));
+    expect(node.uses).toBe("actions/setup-node@v6");
+  });
+  it("skips a version that is already on npm, so the hand-made first publish and reruns do not fail", () => {
+    const publish = stepAt(/npm publish/);
+    expect(publish.run).toMatch(/npm view/);
+    expect(publish.run.indexOf("npm view")).toBeLessThan(publish.run.lastIndexOf("npm publish"));
   });
   it("puts a pre-release under the next tag, so npx ferrule keeps giving the stable version", () => {
     const publish = stepAt(/npm publish/);
     expect(publish.run).toMatch(/--tag next/);
     expect(publish.run).toMatch(/PRERELEASE/);
     expect(publish.env.PRERELEASE).toMatch(/github\.event\.release\.prerelease/);
-  });
-  it("fails with a clear message when the NPM_TOKEN secret is missing on a real release", () => {
-    expect(text).toMatch(/NPM_TOKEN/);
-    expect(runs.join("\n")).toMatch(/NPM_TOKEN is not set/);
   });
 });

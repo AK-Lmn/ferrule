@@ -3,6 +3,10 @@ name: Publish npm wrapper
 # Publishing a GitHub release (turning the draft from the Release workflow into a real release) publishes the
 # `ferrule` npm package for the same version. The package downloads the installer from that release, so it must
 # never go out before the release is public. Run it by hand for a dry run that publishes nothing.
+#
+# It uses npm trusted publishing: npm trusts this workflow file through GitHub's OIDC token, so there is no npm
+# token in the repository secrets, and npm adds provenance on its own. The trusted publisher is set up on npmjs.com
+# (or with `npm trust github`) once the package exists, so the first version is published by hand. See docs/TDD.md.
 on:
   release:
     types: [published]
@@ -30,7 +34,7 @@ jobs:
         with:
           version: 12
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
@@ -57,6 +61,11 @@ jobs:
           test -f release-check/SHA256SUMS.txt || { echo "::error::SHA256SUMS.txt is missing from release $TAG"; exit 1; }
           (cd release-check && grep " $installer\$" SHA256SUMS.txt | sha256sum -c -)
 
+      - name: Use npm 11 (trusted publishing needs 11.5.1 or later)
+        run: |
+          npm install -g npm@11
+          npm --version
+
       - name: Install packages
         run: pnpm install --frozen-lockfile
 
@@ -66,18 +75,18 @@ jobs:
       - name: Publish
         working-directory: npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           EVENT: ${{ github.event_name }}
           PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
-          args="--provenance --access public"
+          version=$(node -p "require('./package.json').version")
+          args="--access public"
           if [ "$PRERELEASE" = "true" ]; then args="$args --tag next"; fi
           if [ "$EVENT" != "release" ]; then
             npm publish --dry-run $args
             exit 0
           fi
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::error::NPM_TOKEN is not set. Add an npm automation token as the NPM_TOKEN repository secret."
-            exit 1
+          if npm view "ferrule@$version" version >/dev/null 2>&1; then
+            echo "::notice::ferrule@$version is already on npm, so there is nothing to publish."
+            exit 0
           fi
           npm publish $args

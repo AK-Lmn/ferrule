@@ -92,7 +92,7 @@ The installer is not code signed, because there is no certificate yet. Windows S
 Get-FileHash .\Ferrule_1.0.0_x64-setup.exe -Algorithm SHA256
 ```
 
-Publishing the draft release also publishes the `ferrule` npm package for the same version, from `npm/`. The package holds no app. `npx ferrule install` downloads the installer from that release, checks it against `SHA256SUMS.txt` and runs it, and `npx ferrule` starts the installed app. The publish job needs an npm automation token in the `NPM_TOKEN` repository secret, and it stops if the release is missing the installer or the checksum file. Running it by hand from the Actions tab does a dry run.
+Publishing the draft release also publishes the `ferrule` npm package for the same version, from `npm/`. The package holds no app. `npx ferrule install` downloads the installer from that release, checks it against `SHA256SUMS.txt` and runs it, and `npx ferrule` starts the installed app. The publish job uses npm trusted publishing, so no npm token is stored in the repository, and it stops if the release is missing the installer or the checksum file. npm only lets a trusted publisher be added to a package that already exists, so the first version has to be published by hand. After that, add the trusted publisher on npmjs.com with the workflow file `npm-publish.yml` and tick `npm publish` as an allowed action. The job skips any version that is already on npm. Running it by hand from the Actions tab does a dry run.
 
 ## Tests
 
