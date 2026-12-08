@@ -6,7 +6,7 @@ name: Publish npm wrapper
 #
 # It uses npm trusted publishing: npm trusts this workflow file through GitHub's OIDC token, so there is no npm
 # token in the repository secrets, and npm adds provenance on its own. The trusted publisher is set up on npmjs.com
-# (or with `npm trust github`) once the package exists, so the first version is published by hand. See docs/TDD.md.
+# (or with `npm trust github`) once the package exists, so the first version is published by hand. See README.md.
 on:
   release:
     types: [published]

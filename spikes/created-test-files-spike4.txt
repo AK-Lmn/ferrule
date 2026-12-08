@@ -1,9 +1,0 @@
-%USERPROFILE%\.config\opencode\skills\zz-link-sym
-%USERPROFILE%\.config\opencode\skills\zz-link-junc
-%USERPROFILE%\.config\opencode\skills\zz-link-copy
-%USERPROFILE%\.gemini\config\skills\zz-link-sym
-%USERPROFILE%\.gemini\config\skills\zz-link-junc
-%USERPROFILE%\.gemini\config\skills\zz-link-copy
-%USERPROFILE%\.codex\skills\zz-link-sym
-%USERPROFILE%\.codex\skills\zz-link-junc
-%USERPROFILE%\.codex\skills\zz-link-copy

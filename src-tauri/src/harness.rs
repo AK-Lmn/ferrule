@@ -1,5 +1,5 @@
 //! Where each agent harness keeps its skills, and how Ferrule should deploy into it.
-//! Facts come from spikes/RESULTS.md.
+//! The folders and quirks were checked against real installs on Windows 11.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

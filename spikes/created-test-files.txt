@@ -1,5 +1,0 @@
-%USERPROFILE%\.codex\skills\zz-skillmgr-spike-codex
-%USERPROFILE%\.claude\skills\zz-skillmgr-spike-claude
-%USERPROFILE%\.gemini\config\skills\zz-skillmgr-spike-agy-config
-%USERPROFILE%\.gemini\antigravity\skills\zz-skillmgr-spike-agy-legacy
-%USERPROFILE%\.config\opencode\skills\zz-skillmgr-spike-opencode
