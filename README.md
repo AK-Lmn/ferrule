@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo/kit/ferrule-horizontal-reversed.svg">
+    <img src="design/logo/kit/ferrule-horizontal.svg" alt="Ferrule" width="320">
+  </picture>
+</p>
+
 # Ferrule
 
 Ferrule is a Windows desktop app that lists every AI agent skill on your PC in one window and manages them across Claude Code, Codex, OpenCode, Antigravity and Paseo.

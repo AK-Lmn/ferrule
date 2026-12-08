@@ -6,7 +6,7 @@ The mark is two jigsaw halves, one ink and one brass, joined by a single seam in
 
 Versions: horizontal (primary), stacked, symbol only, wordmark only. Each comes in full colour, reversed (for dark backgrounds), black, white and brass.
 
-The masters are `ferrule-*.svg` in this folder. Rebuild them with `python build.py`. The PNGs in `png/` are renders for screens and slides. The files in `web/` are for browser tabs and sites. The files in `tauri-icons/` are for the desktop app and have not been applied to it yet.
+The masters are `ferrule-*.svg` in this folder. Rebuild them with `python build.py`. The PNGs in `png/` are renders for screens and slides. The files in `web/` are for browser tabs and sites. The files in `tauri-icons/` are for the desktop app. They are copied into `src-tauri/icons`, and a test fails if the two drift apart.
 
 ## 2. Clear space
 

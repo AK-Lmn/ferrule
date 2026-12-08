@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
@@ -44,8 +44,54 @@ describe("Windows installer", () => {
     expect(nsis.displayLanguageSelector).toBe(false);
     expect(nsis.languages).toEqual(["English"]);
   });
+  it("brands the installer file with the Ferrule icon instead of the NSIS default", () => {
+    expect(nsis.installerIcon).toBe("icons/icon.ico");
+    expect(bundle.icon).toContain(nsis.installerIcon);
+  });
   it("keeps the identifier the app and hook already use for their data", () => {
     expect(conf.identifier).toBe("dev.ferrule.app");
     expect(conf.productName).toBe("Ferrule");
+  });
+});
+
+describe("app icons", () => {
+  const rel = (p) => new URL(`../${p}`, import.meta.url);
+  const bytes = (p) => readFileSync(rel(p));
+  const kitIcons = "design/logo/kit/tauri-icons";
+  const appIcons = "src-tauri/icons";
+
+  it("lists icon files that all exist", () => {
+    for (const f of bundle.icon) expect(() => bytes(`src-tauri/${f}`), f).not.toThrow();
+  });
+  it("ships the kit's desktop icons, byte for byte", () => {
+    for (const f of readdirSync(rel(appIcons))) {
+      expect(bytes(`${appIcons}/${f}`).equals(bytes(`${kitIcons}/${f}`)), f).toBe(true);
+    }
+  });
+  it("has an .ico with every size Windows asks for", () => {
+    const ico = bytes(`${appIcons}/icon.ico`);
+    const count = ico.readUInt16LE(4);
+    const sizes = Array.from({ length: count }, (_, i) => ico[6 + 16 * i] || 256);
+    for (const s of [16, 24, 32, 48, 256]) expect(sizes).toContain(s);
+  });
+  it("points the browser tab at the Ferrule favicon, not the Vite one", () => {
+    const html = readFileSync(rel("index.html"), "utf8");
+    expect(html).not.toMatch(/vite\.svg/);
+    const href = html.match(/<link rel="icon"[^>]*href="([^"]+)"/)?.[1];
+    expect(href).toBe("/favicon.svg");
+    expect(bytes("public/favicon.svg").equals(bytes("design/logo/kit/web/favicon.svg"))).toBe(true);
+  });
+});
+
+describe("README logo", () => {
+  const readme = read("../README.md");
+  it("shows the logo from files that exist, with a reversed version for dark mode", () => {
+    const srcs = [...readme.matchAll(/(?:src|srcset)="([^"]+\.svg)"/g)].map((m) => m[1]);
+    expect(srcs).toContain("design/logo/kit/ferrule-horizontal.svg");
+    expect(srcs).toContain("design/logo/kit/ferrule-horizontal-reversed.svg");
+    for (const s of srcs) expect(() => read(`../${s}`), s).not.toThrow();
+  });
+  it("gives the logo alt text", () => {
+    expect(readme).toMatch(/<img [^>]*alt="Ferrule"/);
   });
 });
