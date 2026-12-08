@@ -70,14 +70,20 @@ This produces `ferrule.exe` and `ferrule-hook.exe` in `src-tauri/target/release`
 To build the Windows installer, which carries the hook:
 
 ```powershell
-pnpm build:app --bundles nsis
+pnpm build:app
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis`. It installs for the current user and needs no admin rights.
+The installer is written to `src-tauri/target/release/bundle/nsis`. It installs for the current user and needs no admin rights. Uninstalling removes the program and leaves `%APPDATA%\Ferrule` alone, so your settings and backups survive a reinstall. For an MSI instead, add `--bundles msi`. The MSI is not part of releases yet.
 
 ## Releases
 
 Pushing a tag such as `v1.0.0` builds the Windows installer on GitHub and attaches it, with a checksum file, to a draft release. The tag has to match the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, or the run stops before building. You can also run the workflow by hand from the Actions tab to build without releasing.
+
+The installer is not code signed, because there is no certificate yet. Windows SmartScreen will likely say it protected your PC the first time you run it. Choose More info, then Run anyway, if you trust the download. To check the file first, compare its hash with the one in `SHA256SUMS.txt` from the same release:
+
+```powershell
+Get-FileHash .\Ferrule_1.0.0_x64-setup.exe -Algorithm SHA256
+```
 
 ## Tests
 

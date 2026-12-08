@@ -25,7 +25,20 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": ["nsis"],
+    "publisher": "AK-Lmn",
+    "copyright": "Copyright (c) 2026 AK-Lmn",
+    "license": "MIT",
+    "category": "DeveloperTool",
+    "shortDescription": "One window for every AI agent skill on your PC.",
+    "longDescription": "Ferrule shows the skills installed for Claude Code, Codex, OpenCode, Antigravity and Paseo in one library. You can install them, switch them on or off per tool, and keep copies in sync. It only changes files inside your own user profile and needs no admin rights.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["English"]
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
