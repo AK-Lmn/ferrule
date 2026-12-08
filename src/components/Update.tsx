@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { createStartupUpdate } from "../lib/startupUpdate";
 import { errorText } from "../lib/manage";
 import {
   appVersion,
@@ -16,10 +17,8 @@ import {
   type Progress,
   type Staged,
 } from "../lib/update";
-import { lastCheckedText, markChecked, readPrefs, startupPlan, writePrefs, type UpdatePrefs } from "../lib/updatePrefs";
+import { lastCheckedText, markChecked, readPrefs, writePrefs, type UpdatePrefs } from "../lib/updatePrefs";
 import { btn, btnPrimary, heading } from "../ui";
-
-type Available = Extract<CheckResult, { kind: "available" }>;
 
 const store = () => window.localStorage;
 
@@ -96,47 +95,24 @@ function StagedControls({ staged, onHide }: { staged: Staged; onHide: () => void
   );
 }
 
+// One startup check per launch, shared by every mount of the notice.
+const startup = createStartupUpdate({
+  prefs: () => readPrefs(store()),
+  find: () => findUpdate(tauriUpdateDeps()),
+  stage: (update) => stageUpdate(update, tauriCloseHook, () => readPrefs(store()).autoInstall),
+  markChecked: () => void markChecked(store()),
+});
+
 /**
- * The startup check, under the header. It runs only when Settings allows it. With automatic installs
- * on, a found update downloads first and installs when Ferrule closes; if that download fails, the
- * plain notice shows instead. A failed check stays silent.
+ * The startup check's result, under the header. The check runs only when Settings allows it. With
+ * automatic installs on, a found update downloads first and installs when Ferrule closes; if that
+ * download fails, the plain notice shows instead. A failed check stays silent. Leaving the screen
+ * unmounts this, but the download and the install on close carry on.
  */
 export function UpdateNotice() {
-  const [found, setFound] = useState<Available | undefined>();
-  const [staged, setStaged] = useState<Staged | undefined>();
-  useEffect(() => {
-    const plan = startupPlan(readPrefs(store()));
-    if (plan === "skip") return;
-    let live = true;
-    let mine: Staged | undefined;
-    void (async () => {
-      let r: CheckResult;
-      try {
-        r = await findUpdate(tauriUpdateDeps());
-      } catch (e) {
-        console.warn("update check failed:", errorText(e));
-        return;
-      }
-      if (r.kind !== "unavailable") markChecked(store());
-      if (!live || r.kind !== "available") return;
-      if (plan === "download") {
-        try {
-          const s = await stageUpdate(r.update, tauriCloseHook, () => readPrefs(store()).autoInstall);
-          if (!live) return s.cancel();
-          mine = s;
-          setStaged(s);
-        } catch (e) {
-          console.warn("background download failed:", errorText(e));
-        }
-      }
-      if (live) setFound(r);
-    })();
-    return () => {
-      live = false;
-      mine?.cancel();
-    };
-  }, []);
-  if (!found) return null;
+  const { found, staged, hidden } = useSyncExternalStore(startup.subscribe, startup.get);
+  useEffect(() => startup.start(), []);
+  if (!found || hidden) return null;
   return (
     <section aria-label="Update available" className="border-b border-rule bg-raised px-8 py-4 motion-safe:animate-enter">
       {staged ? (
@@ -152,9 +128,9 @@ export function UpdateNotice() {
       )}
       {found.notes && <p className="mt-1 whitespace-pre-line text-dim">{found.notes}</p>}
       {staged ? (
-        <StagedControls staged={staged} onHide={() => setFound(undefined)} />
+        <StagedControls staged={staged} onHide={startup.hide} />
       ) : (
-        <InstallControls version={found.version} update={found.update} onLater={() => setFound(undefined)} />
+        <InstallControls version={found.version} update={found.update} onLater={startup.hide} />
       )}
     </section>
   );
