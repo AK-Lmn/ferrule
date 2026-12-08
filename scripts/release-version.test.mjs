@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { cargoVersion, checkVersions } from "./release-version.mjs";
 
@@ -5,6 +6,7 @@ const ok = {
   packageJson: { version: "1.0.0" },
   cargoToml: '[package]\nname = "ferrule"\nversion = "1.0.0"\n\n[dependencies]\nserde = { version = "1" }\n',
   tauriConf: { version: "1.0.0" },
+  npmPackageJson: { version: "1.0.0" },
 };
 
 describe("cargoVersion", () => {
@@ -24,7 +26,7 @@ describe("cargoVersion", () => {
 });
 
 describe("checkVersions", () => {
-  it("accepts three matching files with no tag", () => {
+  it("accepts four matching files with no tag", () => {
     expect(checkVersions(ok)).toEqual([]);
   });
   it("accepts a tag that is v plus the version", () => {
@@ -35,6 +37,7 @@ describe("checkVersions", () => {
       packageJson: { version: "1.0.0-rc.1" },
       cargoToml: '[package]\nversion = "1.0.0-rc.1"\n',
       tauriConf: { version: "1.0.0-rc.1" },
+      npmPackageJson: { version: "1.0.0-rc.1" },
     };
     expect(checkVersions({ ...pre, tag: "v1.0.0-rc.1" })).toEqual([]);
   });
@@ -58,5 +61,29 @@ describe("checkVersions", () => {
   it("says so when Cargo.toml has no version", () => {
     const problems = checkVersions({ ...ok, cargoToml: "[package]\nname = \"x\"\n" });
     expect(problems.join(" ")).toMatch(/Cargo\.toml/);
+  });
+  it("names the npm wrapper when its version falls behind, so npm never points at the wrong release", () => {
+    const problems = checkVersions({ ...ok, npmPackageJson: { version: "0.9.0" } });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/npm\/package\.json/);
+  });
+  it("says so when the npm wrapper has no version", () => {
+    expect(checkVersions({ ...ok, npmPackageJson: {} }).join(" ")).toMatch(/npm\/package\.json has no version/);
+  });
+});
+
+describe("command line", () => {
+  it("passes on the repository as it stands, npm wrapper included", () => {
+    const out = execFileSync(process.execPath, ["scripts/release-version.mjs"], { encoding: "utf8" });
+    expect(out).toMatch(/version check: ok/);
+  });
+  it("fails a tag for another version and names the npm wrapper among the files", () => {
+    let err = "";
+    try {
+      execFileSync(process.execPath, ["scripts/release-version.mjs", "v99.0.0"], { encoding: "utf8", stdio: "pipe" });
+    } catch (e) {
+      err = e.stderr;
+    }
+    expect(err).toMatch(/npm\/package\.json says/);
   });
 });

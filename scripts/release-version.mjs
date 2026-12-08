@@ -1,4 +1,4 @@
-// Release guard: the three version fields must agree, and a release tag must be "v" plus that version.
+// Release guard: the four version fields (app, Rust crate, Tauri config, npm wrapper) must agree, and a release tag must be "v" plus that version.
 // The pure functions are tested; the bottom of the file is the command line the workflow runs.
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -22,11 +22,12 @@ export function cargoVersion(text) {
 }
 
 /** A list of plain-language problems. Empty means the release can go ahead. */
-export function checkVersions({ tag, packageJson, cargoToml, tauriConf }) {
+export function checkVersions({ tag, packageJson, cargoToml, tauriConf, npmPackageJson }) {
   const found = {
     "package.json": packageJson?.version ?? null,
     "src-tauri/Cargo.toml": cargoVersion(cargoToml ?? ""),
     "src-tauri/tauri.conf.json": tauriConf?.version ?? null,
+    "npm/package.json": npmPackageJson?.version ?? null,
   };
   const problems = [];
   for (const [file, v] of Object.entries(found)) {
@@ -64,6 +65,7 @@ function main() {
     packageJson: JSON.parse(read("package.json")),
     cargoToml: read("src-tauri/Cargo.toml"),
     tauriConf: JSON.parse(read("src-tauri/tauri.conf.json")),
+    npmPackageJson: JSON.parse(read("npm/package.json")),
   });
   if (problems.length) {
     for (const p of problems) console.error(`version check: ${p}`);

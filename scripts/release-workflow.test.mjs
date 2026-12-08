@@ -37,7 +37,7 @@ describe("windows job", () => {
   it("installs from the lockfile", () => {
     expect(at(/pnpm install --frozen-lockfile/)).toBeGreaterThanOrEqual(0);
   });
-  it("checks the tag against the three version files before building", () => {
+  it("checks the tag against every version file before building", () => {
     const check = at(/scripts\/release-version\.mjs/);
     expect(check).toBeGreaterThanOrEqual(0);
     expect(check).toBeLessThan(at(/pnpm build:app/));

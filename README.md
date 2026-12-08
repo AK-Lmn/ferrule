@@ -84,13 +84,15 @@ The installer is written to `src-tauri/target/release/bundle/nsis`. It installs 
 
 ## Releases
 
-Pushing a tag such as `v1.0.0` builds the Windows installer on GitHub and attaches it, with a checksum file, to a draft release. The tag has to match the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, or the run stops before building. You can also run the workflow by hand from the Actions tab to build without releasing.
+Pushing a tag such as `v1.0.0` builds the Windows installer on GitHub and attaches it, with a checksum file, to a draft release. The tag has to match the version in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `npm/package.json`, or the run stops before building. You can also run the workflow by hand from the Actions tab to build without releasing.
 
 The installer is not code signed, because there is no certificate yet. Windows SmartScreen will likely say it protected your PC the first time you run it. Choose More info, then Run anyway, if you trust the download. To check the file first, compare its hash with the one in `SHA256SUMS.txt` from the same release:
 
 ```powershell
 Get-FileHash .\Ferrule_1.0.0_x64-setup.exe -Algorithm SHA256
 ```
+
+Publishing the draft release also publishes the `ferrule` npm package for the same version, from `npm/`. The package holds no app. `npx ferrule install` downloads the installer from that release, checks it against `SHA256SUMS.txt` and runs it, and `npx ferrule` starts the installed app. The publish job needs an npm automation token in the `NPM_TOKEN` repository secret, and it stops if the release is missing the installer or the checksum file. Running it by hand from the Actions tab does a dry run.
 
 ## Tests
 
