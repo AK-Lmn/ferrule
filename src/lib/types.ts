@@ -150,6 +150,8 @@ export interface HarnessAutoView {
   id: string;
   displayName: string;
   support: HookSupport;
+  /** Ferrule can switch auto-trigger on for this harness; otherwise it uses its own matching. */
+  switchable: boolean;
   enabled: boolean;
   canEnable: boolean;
   blocker: string | null;

@@ -43,6 +43,20 @@ impl Fx {
     fn claude(&self) -> HarnessAutoView {
         self.view().harnesses.into_iter().find(|h| h.id == "claude-code").unwrap()
     }
+    fn open_code(&self) -> HarnessAutoView {
+        self.view().harnesses.into_iter().find(|h| h.id == "opencode").unwrap()
+    }
+    /// OpenCode's config folder, which only exists when OpenCode is installed.
+    fn oc_config(&self) -> std::path::PathBuf {
+        self.home.path().join(".config").join("opencode")
+    }
+    fn with_opencode(self) -> Fx {
+        fs::create_dir_all(self.oc_config()).unwrap();
+        self
+    }
+    fn oc_plugin(&self) -> std::path::PathBuf {
+        self.oc_config().join("plugins").join("ferrule").join("server.js")
+    }
 }
 
 #[test]
@@ -57,8 +71,16 @@ fn every_harness_is_listed_with_an_honest_reason() {
         assert!(!by(id).can_enable, "{id}");
         assert!(by(id).explain.to_lowercase().contains("own matching"), "{id}: {}", by(id).explain);
     }
-    assert!(!by("opencode").can_enable);
-    assert!(by("opencode").explain.to_lowercase().contains("not built yet"), "{}", by("opencode").explain);
+    assert!(!by("opencode").can_enable, "OpenCode is not installed in this fixture");
+    assert!(by("opencode").blocker.as_deref().unwrap().to_lowercase().contains("not look installed"));
+    assert!(by("opencode").explain.to_lowercase().contains("plugin"), "{}", by("opencode").explain);
+    assert!(!by("opencode").explain.to_lowercase().contains("not built yet"), "{}", by("opencode").explain);
+    for id in ["claude-code", "opencode"] {
+        assert!(by(id).switchable, "{id}");
+    }
+    for id in ["codex", "antigravity", "paseo", "agents"] {
+        assert!(!by(id).switchable, "{id}");
+    }
     assert!(v.hook_exe_found);
 }
 
@@ -128,9 +150,9 @@ fn switching_on_without_the_hook_program_writes_nothing() {
 }
 
 #[test]
-fn only_claude_code_can_be_switched_on_for_now() {
-    let fx = Fx::new();
-    for id in ["codex", "opencode", "antigravity", "paseo", "agents", "nope"] {
+fn only_claude_code_and_opencode_can_be_switched_on() {
+    let fx = Fx::new().with_opencode();
+    for id in ["codex", "antigravity", "paseo", "agents", "nope"] {
         assert!(fx.set(id, true).is_err(), "{id}");
     }
     assert!(!autoconf::config_path(fx.data.path()).exists());
@@ -259,5 +281,9 @@ fn the_view_json_is_camel_case() {
     assert!(v["hookExeFound"].is_boolean());
     assert_eq!(v["harnesses"][0]["canEnable"], true);
     assert_eq!(v["harnesses"][0]["support"], "yes");
+    assert_eq!(v["harnesses"][0]["switchable"], true);
     assert!(v["harnesses"][0].get("outOfDate").is_some());
 }
+
+#[path = "auto_opencode_tests.rs"]
+mod opencode_cases;

@@ -289,7 +289,7 @@ Decisions made while building, so the design docs match the code.
 
 Auto-trigger. What is built, and what each harness honestly gets.
 
-- **Per harness.** Claude Code can be switched on now. OpenCode says "not built yet" (its plugin hook is unresearched). Codex, Antigravity, Paseo and the shared `.agents` folder have no prompt hook Ferrule can use, so the screen says they rely on their own matching. No harness is shown as working when it is not.
+- **Per harness.** Claude Code and OpenCode can be switched on. Codex, Antigravity, Paseo and the shared `.agents` folder have no prompt hook Ferrule can use, so the screen says they rely on their own matching. No harness is shown as working when it is not.
 - **Matcher** (matcher.rs, pure, no I/O). Per skill: keywords, regex, file globs, and a mute flag. The prompt text is never changed.
   - Explicit rules give a Strong match. A distinctive name (two words, or 7+ characters) is Strong; a short name is Weak.
   - With no rules, the description is matched on stemmed salient terms weighted by how rare they are across the installed skills. Strong needs 3+ terms and score 2.5; Weak needs 2+ terms and 1.6. A skill with explicit rules skips description matching.
@@ -304,4 +304,22 @@ Auto-trigger. What is built, and what each harness honestly gets.
 - **Files in `%APPDATA%\Ferrule`:** `auto.json` (per harness: enabled, skills folder), `triggers.json` (rules by lowercase skill name), `hook-state.json` (dedupe). Rules live here, never inside a skill folder. Saving rules validates regex, caps at 50 rules of 200 characters, drops duplicates, and removes an entry that is empty and not muted. A corrupt file is never overwritten.
 - **Auto screen** (AutoPanel.tsx, auto.ts; commands `get_auto_view`, `set_auto`, `test_auto_prompt`, `get_triggers`, `save_triggers`). Harness cards with Turn on / Turn off / Repair, a "Try a prompt" box that shows what would load or suggest with the saved rules (it works before auto-trigger is on and sends nothing anywhere), and a per-skill rules editor. Looking at the screen writes nothing.
 - **Packaging.** With `--no-bundle` the hook sits next to `ferrule.exe`, and the screen refuses to switch on if it is missing. Shipping it inside the installer needs `bundle.externalBin`; that belongs to v1.0.
-- **Still to build for v0.3:** OpenCode plugin (needs research first). Description sharpening for Codex, Antigravity and Paseo, which edits users' SKILL.md files and so needs a preview, a backup and consent.
+- **Still to build for v0.3:** description sharpening for Codex, Antigravity and Paseo, which edits users' SKILL.md files and so needs a preview, a backup and consent.
+
+### OpenCode plugin (opencode.rs, plugins/opencode-server.js)
+
+Researched against OpenCode 2.4.4 and its published plugin docs. Facts that shaped it:
+
+- OpenCode 2 loads every folder under `<config>/plugins/` by itself. A folder is read through `server.js` (or `index`), whose default export is `{ id, setup(ctx) }`. OpenCode 1 used a different plugin shape and does not run this one.
+- `ctx.session.hook("prompt", fn)` sees each user prompt once, at admission. `ctx.session.hook("context", fn)` runs before each model call of the agent loop and may push to `event.system`. Changes affect only the outgoing request, not the saved chat.
+- `opencode plugin list` only lists npm-installed plugins, so it cannot show a local one.
+
+What Ferrule does:
+
+- **Switch on** writes `<config>/plugins/ferrule/server.js` and `package.json`, and nothing else. `opencode.json` is never read or changed, other plugins are never touched, and OpenCode's own folder is never created. A folder of that name that Ferrule did not write is refused and left alone. The first line of `server.js` is a marker, and the file is compared to what Ferrule would write to tell "on" from "out of date" (the app moved).
+- **Switch off** removes those two files, and the folder if it is then empty. Anything the user added to it stays.
+- **The plugin asks `ferrule-hook.exe opencode`** rather than matching in JavaScript, so there is one matcher. It sends only the prompt, with no session id, so the hook's once-per-eight-prompts memory is not used. OpenCode does not keep added system text in the chat, so a matched skill is added on every model call of that prompt, and dropped when the session's next prompt matches nothing.
+- **Fail open.** The prompt hook never throws and gives up on the program after 8 seconds. A missing program, bad output or crash adds nothing. The prompt text is never edited.
+- **Not covered:** the title-generation request (a different kind of request, so it gets nothing, on purpose); sub-agent sessions are matched like any other prompt; OpenCode 1.
+
+Verified against the real OpenCode 2.4.4 in a fake home (paths overridden, real config untouched): it loaded the plugin, the prompt hook called the hook program with the prompt, and a mock model server received the skill text in the system message of the agent request, with the user message unchanged. Repeat this after an OpenCode update, since the V2 plugin API is still moving. Note that `opencode run` starts a background service; stop it with `opencode service stop` (with the same overridden paths) or it keeps the fake home locked.

@@ -9,6 +9,7 @@ pub mod ledger;
 pub mod library;
 pub mod linker;
 pub mod manage;
+pub mod opencode;
 pub mod matcher;
 pub mod scan;
 pub mod settings;

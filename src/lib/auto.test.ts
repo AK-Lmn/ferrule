@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { actionFor, joinLines, parseKeywords, parseLines, rulesSummary, statusFor, uniqueSkillNames } from "./auto";
+import { actionFor, joinLines, parseKeywords, parseLines, rulesSummary, statusFor, switchableHarnesses, uniqueSkillNames } from "./auto";
 import type { HarnessAutoView, Skill, Triggers } from "./types";
 
 const view = (over: Partial<HarnessAutoView> = {}): HarnessAutoView => ({
   id: "claude-code",
   displayName: "Claude Code",
   support: "yes",
+  switchable: true,
   enabled: false,
   canEnable: true,
   blocker: null,
@@ -72,9 +73,25 @@ describe("statusFor", () => {
   });
 
   it("is honest about harnesses that cannot have a hook", () => {
-    expect(statusFor(view({ id: "codex", support: "best-effort", canEnable: false })).label).toBe("Uses its own matching");
-    expect(statusFor(view({ id: "antigravity", support: "no", canEnable: false })).label).toBe("Uses its own matching");
-    expect(statusFor(view({ id: "opencode", support: "best-effort", canEnable: false })).label).toBe("Uses its own matching");
+    expect(statusFor(view({ id: "codex", support: "best-effort", switchable: false, canEnable: false })).label).toBe("Uses its own matching");
+    expect(statusFor(view({ id: "antigravity", support: "no", switchable: false, canEnable: false })).label).toBe("Uses its own matching");
+  });
+
+  it("treats OpenCode like Claude Code once Ferrule can switch it on, whatever its hook support says", () => {
+    const open = (over = {}) => view({ id: "opencode", support: "best-effort", ...over });
+    expect(statusFor(open())).toEqual({ label: "Off", tone: "off" });
+    expect(statusFor(open({ enabled: true }))).toEqual({ label: "On", tone: "on" });
+    expect(actionFor(open())).toEqual({ label: "Turn on", on: true });
+    expect(actionFor(open({ enabled: true }))).toEqual({ label: "Turn off", on: false });
+    expect(statusFor(open({ canEnable: false, blocker: "OpenCode does not look installed." })).label).toBe("Cannot switch on");
+  });
+});
+
+describe("switchableHarnesses", () => {
+  it("keeps only the harnesses Ferrule can switch on, in order", () => {
+    const all = [view(), view({ id: "codex", switchable: false }), view({ id: "opencode" })];
+    expect(switchableHarnesses({ harnesses: all, hookExe: "x", hookExeFound: true }).map((h) => h.id)).toEqual(["claude-code", "opencode"]);
+    expect(switchableHarnesses(undefined)).toEqual([]);
   });
 });
 
@@ -84,7 +101,7 @@ describe("actionFor", () => {
     expect(actionFor(view({ enabled: true }))).toEqual({ label: "Turn off", on: false });
     expect(actionFor(view({ enabled: true, outOfDate: true }))).toEqual({ label: "Repair", on: true });
     expect(actionFor(view({ canEnable: false, blocker: "x" }))).toBeUndefined();
-    expect(actionFor(view({ id: "codex", support: "best-effort", canEnable: false }))).toBeUndefined();
+    expect(actionFor(view({ id: "codex", support: "best-effort", switchable: false, canEnable: false }))).toBeUndefined();
   });
 
   it("still lets a person turn it off when the app moved and the hook cannot be re-added", () => {

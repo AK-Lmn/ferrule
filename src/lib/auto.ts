@@ -33,7 +33,7 @@ export function rulesSummary(t: Triggers | undefined): string {
 export type Tone = "on" | "off" | "warn" | "blocked" | "native";
 
 export function statusFor(h: HarnessAutoView): { label: string; tone: Tone } {
-  if (h.support !== "yes") return { label: "Uses its own matching", tone: "native" };
+  if (!h.switchable) return { label: "Uses its own matching", tone: "native" };
   if (h.error) return { label: "Cannot read settings", tone: "blocked" };
   if (h.enabled && h.hooksDisabled) return { label: "On, but all hooks are switched off in settings", tone: "warn" };
   if (h.enabled && h.outOfDate) return { label: "On, but points at an old location of Ferrule", tone: "warn" };
@@ -44,11 +44,16 @@ export function statusFor(h: HarnessAutoView): { label: string; tone: Tone } {
 
 /** The one button a harness card shows, if any. */
 export function actionFor(h: HarnessAutoView): { label: string; on: boolean } | undefined {
-  if (h.support !== "yes") return undefined;
+  if (!h.switchable) return undefined;
   if (h.enabled && h.outOfDate && h.canEnable) return { label: "Repair", on: true };
   if (h.enabled) return { label: "Turn off", on: false };
   if (h.canEnable) return { label: "Turn on", on: true };
   return undefined;
+}
+
+/** The harnesses Ferrule can switch auto-trigger on for, in the order the backend lists them. */
+export function switchableHarnesses(view: AutoView | undefined): HarnessAutoView[] {
+  return view?.harnesses.filter((h) => h.switchable) ?? [];
 }
 
 /** Each skill name once, case-insensitively, sorted. */

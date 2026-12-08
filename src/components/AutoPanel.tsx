@@ -10,6 +10,7 @@ import {
   saveTriggers,
   setAuto,
   statusFor,
+  switchableHarnesses,
   testAutoPrompt,
   uniqueSkillNames,
   type Tone,
@@ -44,6 +45,7 @@ export function AutoPanel({ skills, onClose }: Props) {
   const [error, setError] = useState<string | undefined>();
   const [busyId, setBusyId] = useState<string | undefined>();
 
+  const [testHarness, setTestHarness] = useState("claude-code");
   const [prompt, setPrompt] = useState("");
   const [testing, setTesting] = useState(false);
   const [results, setResults] = useState<TestMatch[] | undefined>();
@@ -88,7 +90,7 @@ export function AutoPanel({ skills, onClose }: Props) {
     setTesting(true);
     setError(undefined);
     try {
-      setResults(await testAutoPrompt("claude-code", prompt));
+      setResults(await testAutoPrompt(testHarness, prompt));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -121,7 +123,10 @@ export function AutoPanel({ skills, onClose }: Props) {
     }
   };
 
-  const claude = view?.harnesses.find((h) => h.id === "claude-code");
+  const switchable = switchableHarnesses(view);
+  const testTarget = switchable.find((h) => h.id === testHarness) ?? switchable[0];
+  const testName = testTarget?.displayName ?? "Claude Code";
+  const running = switchable.filter((h) => h.enabled);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
@@ -166,19 +171,38 @@ export function AutoPanel({ skills, onClose }: Props) {
               );
             })}
         </ul>
-        {claude?.enabled && (
-          <p className="border-t border-line px-4 py-3 text-dim">
-            To see it work, start a new Claude Code chat and send a prompt that fits one of your skills. The skill text is added before Claude answers.
+        {running.map((h) => (
+          <p key={h.id} className="border-t border-line px-4 py-3 text-dim">
+            {h.id === "opencode"
+              ? "To see it work in OpenCode, start a new session and send a prompt that fits one of your skills. OpenCode does not keep the added text in the chat, so a skill is present only for the prompt that matched. If nothing happens, restart OpenCode once."
+              : "To see it work, start a new Claude Code chat and send a prompt that fits one of your skills. The skill text is added before Claude answers."}
           </p>
-        )}
+        ))}
       </section>
 
       <section className="border border-line bg-panel p-4">
         <label htmlFor="auto-test" className={labelClass}>
           Try a prompt
         </label>
-        <p className="mt-1 text-dim">See what Claude Code would load or suggest for it, with the rules saved below. Nothing is sent anywhere.</p>
+        <p className="mt-1 text-dim">See what {testName} would load or suggest for it, with the rules saved below. Nothing is sent anywhere.</p>
         <div className="mt-2 flex gap-2">
+          {switchable.length > 1 && (
+            <select
+              aria-label="Harness to test"
+              value={testTarget?.id}
+              onChange={(e) => {
+                setTestHarness(e.target.value);
+                setResults(undefined);
+              }}
+              className="border border-line bg-panel px-2 py-2 focus-visible:outline-1 focus-visible:outline-text"
+            >
+              {switchable.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.displayName}
+                </option>
+              ))}
+            </select>
+          )}
           <input
             id="auto-test"
             value={prompt}
@@ -204,7 +228,7 @@ export function AutoPanel({ skills, onClose }: Props) {
         {results && (
           <div role="status" className="mt-3">
             {results.length === 0 ? (
-              <p className="text-dim">Nothing would fire. Claude Code would use its own matching.</p>
+              <p className="text-dim">Nothing would fire. {testName} would use its own matching.</p>
             ) : (
               <ul className="space-y-1">
                 {results.map((r) => (

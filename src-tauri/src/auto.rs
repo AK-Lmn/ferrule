@@ -4,7 +4,7 @@
 
 use crate::harness::{HarnessDef, HookSupport};
 use crate::matcher::{self, Strength, Triggers};
-use crate::{autoconf, hookrun, hooks};
+use crate::{autoconf, hookrun, hooks, opencode};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -21,6 +21,8 @@ pub struct HarnessAutoView {
     pub id: String,
     pub display_name: String,
     pub support: HookSupport,
+    /// Ferrule can switch auto-trigger on for this harness. False means it uses its own matching.
+    pub switchable: bool,
     /// Ferrule's hook is in place and switched on.
     pub enabled: bool,
     pub can_enable: bool,
@@ -60,7 +62,7 @@ fn claude_settings(home: &Path) -> PathBuf {
 fn explain(def: &HarnessDef) -> String {
     match def.id {
         "claude-code" => "Claude Code runs a Ferrule hook on every prompt. A strong match loads the skill; a weaker one is only suggested.".into(),
-        "opencode" => "OpenCode can run a plugin on each prompt, but Ferrule's plugin is not built yet. Until then it relies on OpenCode's own matching of each skill's description.".into(),
+        "opencode" => "Ferrule adds a small plugin to OpenCode's plugins folder. On each prompt it adds the text of a strongly matching skill for that prompt. Works with OpenCode 2; OpenCode 1 does not load it.".into(),
         "agents" => "This is a shared folder, not a program, so nothing runs prompts here. The harnesses that read it use their own matching of each skill's description.".into(),
         _ => format!("{} has no prompt hook Ferrule can use. It relies on its own matching of each skill's description.", def.display_name),
     }
@@ -78,6 +80,7 @@ pub fn view(defs: &[HarnessDef], home: &Path, dir: &Path, hook_exe: &Path) -> Au
                 id: def.id.to_string(),
                 display_name: def.display_name.to_string(),
                 support: def.supports_hooks,
+                switchable: is_switchable(def.id),
                 enabled: false,
                 can_enable: false,
                 blocker: None,
@@ -86,7 +89,7 @@ pub fn view(defs: &[HarnessDef], home: &Path, dir: &Path, hook_exe: &Path) -> Au
                 hooks_disabled: false,
                 error: None,
             };
-            if def.id != "claude-code" {
+            if !v.switchable {
                 return v;
             }
             if !def.install_marker.as_deref().is_some_and(Path::is_dir) {
@@ -98,13 +101,25 @@ pub fn view(defs: &[HarnessDef], home: &Path, dir: &Path, hook_exe: &Path) -> Au
                 v.blocker = Some(format!("ferrule-hook.exe is missing next to Ferrule ({}). Reinstall Ferrule.", hook_exe.display()));
             }
             v.can_enable = v.blocker.is_none();
-            match hooks::status(&claude_settings(home), &command) {
-                Ok(s) => {
-                    v.enabled = s.enabled && cfg.harnesses.get(def.id).is_some_and(|h| h.enabled);
-                    v.out_of_date = s.enabled && !s.current;
-                    v.hooks_disabled = s.hooks_disabled;
+            let flagged = cfg.harnesses.get(def.id).is_some_and(|h| h.enabled);
+            if def.id == "opencode" {
+                let config = def.install_marker.as_deref().unwrap_or(Path::new(""));
+                match opencode::status(config, hook_exe) {
+                    Ok(s) => {
+                        v.enabled = s.installed && flagged;
+                        v.out_of_date = s.installed && !s.current;
+                    }
+                    Err(e) => v.error = Some(e),
                 }
-                Err(e) => v.error = Some(e),
+            } else {
+                match hooks::status(&claude_settings(home), &command) {
+                    Ok(s) => {
+                        v.enabled = s.enabled && flagged;
+                        v.out_of_date = s.enabled && !s.current;
+                        v.hooks_disabled = s.hooks_disabled;
+                    }
+                    Err(e) => v.error = Some(e),
+                }
             }
             v
         })
@@ -112,13 +127,38 @@ pub fn view(defs: &[HarnessDef], home: &Path, dir: &Path, hook_exe: &Path) -> Au
     AutoView { harnesses, hook_exe: hook_exe.display().to_string(), hook_exe_found: found }
 }
 
+fn is_switchable(id: &str) -> bool {
+    matches!(id, "claude-code" | "opencode")
+}
+
+/// Puts the harness's hook or plugin in place.
+fn install(def: &HarnessDef, home: &Path, hook_exe: &Path) -> Result<(), String> {
+    match def.id {
+        "opencode" => {
+            let config = def.install_marker.as_deref().ok_or_else(|| format!("{} has no config folder.", def.display_name))?;
+            opencode::enable(config, hook_exe)
+        }
+        _ => hooks::enable(&claude_settings(home), &hooks::command_for(hook_exe, def.id)).map(|_| ()),
+    }
+}
+
+/// Takes the harness's hook or plugin out, leaving everything else as it was.
+fn uninstall(def: &HarnessDef, home: &Path) -> Result<(), String> {
+    match def.id {
+        "opencode" => match def.install_marker.as_deref() {
+            Some(config) => opencode::disable(config),
+            None => Ok(()),
+        },
+        _ => hooks::disable(&claude_settings(home)).map(|_| ()),
+    }
+}
+
 /// Switches auto-trigger on or off for a harness. Switching on again repairs an out-of-date hook.
 pub fn set_enabled(defs: &[HarnessDef], home: &Path, dir: &Path, hook_exe: &Path, id: &str, on: bool) -> Result<(), String> {
     let def = defs.iter().find(|d| d.id == id).ok_or_else(|| format!("unknown harness {id:?}"))?;
-    if id != "claude-code" {
-        return Err(format!("Auto-trigger cannot be switched on for {} yet. {}", def.display_name, explain(def)));
+    if !is_switchable(id) {
+        return Err(format!("Auto-trigger cannot be switched on for {}. {}", def.display_name, explain(def)));
     }
-    let settings = claude_settings(home);
     let mut cfg = autoconf::load_config(dir)?;
     let previous = cfg.clone();
 
@@ -129,14 +169,14 @@ pub fn set_enabled(defs: &[HarnessDef], home: &Path, dir: &Path, hook_exe: &Path
         }
         cfg.harnesses.insert(id.to_string(), autoconf::HarnessAuto { enabled: true, skills_dir: skills_dir.to_string_lossy().into_owned() });
         autoconf::save_config(dir, &cfg)?;
-        if let Err(e) = hooks::enable(&settings, &hooks::command_for(hook_exe, id)) {
+        if let Err(e) = install(def, home, hook_exe) {
             // The config must not claim it is on when the hook could not be written.
             let _ = autoconf::save_config(dir, &previous);
             return Err(e);
         }
         Ok(())
     } else {
-        hooks::disable(&settings)?;
+        uninstall(def, home)?;
         if let Some(h) = cfg.harnesses.get_mut(id) {
             h.enabled = false;
             autoconf::save_config(dir, &cfg)?;
