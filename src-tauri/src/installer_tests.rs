@@ -312,6 +312,9 @@ fn the_source_is_recorded_without_touching_the_skill_folder() {
 }
 
 fn sources_same(a: &str, b: &Path) -> bool {
+    // The installer records the resolved folder. A temp dir can come back as a short 8.3 name
+    // (C:\Users\RUNNER~1\...), as on GitHub's Windows runners, so resolve the expected path too.
+    let b = fs::canonicalize(b).map(crate::scanner::strip_verbatim).unwrap_or_else(|_| b.to_path_buf());
     ledger::same_path(a, &b.to_string_lossy())
 }
 
