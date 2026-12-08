@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { errorText } from "../lib/manage";
+import { UpdateCheck } from "./Update";
 import {
   buildSettings,
   getSettingsView,
@@ -233,6 +234,8 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
           {saved ? "Saved" : dirty && Object.keys(errors).length > 0 ? "Fix the highlighted fields to save" : ""}
         </span>
       </div>
+
+      <UpdateCheck />
     </div>
   );
 }

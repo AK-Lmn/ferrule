@@ -6,6 +6,7 @@ import { InstallPanel } from "./components/InstallPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { SkillRow } from "./components/SkillRow";
 import { StatStrip } from "./components/StatStrip";
+import { UpdateNotice } from "./components/Update";
 import { duplicateGroupFor, filterSkills, libraryStats } from "./lib/library";
 import { checkDrift, forgetDeployment, repairDrift } from "./lib/drift";
 import { convertSkill, disableSkill, enableSkill, errorText } from "./lib/manage";
@@ -157,6 +158,8 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {!overlay && <UpdateNotice />}
 
       {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} onSaved={() => void rescan()} />}
       {showAuto && scan && <AutoPanel skills={scan.skills} onClose={() => setShowAuto(false)} />}

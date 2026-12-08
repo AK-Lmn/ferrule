@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { applyEvent, checkMessage, findUpdate, progressText, startProgress, type UpdateDeps } from "./update";
+
+const fakeUpdate = { version: "1.0.1", body: "Fixes the scan", downloadAndInstall: async () => {} };
+
+function deps(over: Partial<UpdateDeps> = {}): UpdateDeps {
+  return {
+    inTauri: true,
+    available: async () => true,
+    check: async () => fakeUpdate,
+    ...over,
+  };
+}
+
+describe("findUpdate", () => {
+  it("says the build cannot update itself outside the desktop app", async () => {
+    let asked = false;
+    const r = await findUpdate(deps({ inTauri: false, available: async () => ((asked = true), true) }));
+    expect(r).toEqual({ kind: "unavailable" });
+    expect(asked).toBe(false);
+  });
+  it("says the build cannot update itself when it carries no updater key, and never calls check", async () => {
+    let checked = false;
+    const r = await findUpdate(deps({ available: async () => false, check: async () => ((checked = true), null) }));
+    expect(r).toEqual({ kind: "unavailable" });
+    expect(checked).toBe(false);
+  });
+  it("reports the current version as up to date", async () => {
+    expect(await findUpdate(deps({ check: async () => null }))).toEqual({ kind: "current" });
+  });
+  it("returns the new version, its notes, and the update to install", async () => {
+    const r = await findUpdate(deps());
+    expect(r.kind).toBe("available");
+    if (r.kind !== "available") return;
+    expect(r.version).toBe("1.0.1");
+    expect(r.notes).toBe("Fixes the scan");
+    expect(r.update).toBe(fakeUpdate);
+  });
+  it("drops empty notes", async () => {
+    const r = await findUpdate(deps({ check: async () => ({ ...fakeUpdate, body: "  " }) }));
+    expect(r.kind === "available" && r.notes).toBeUndefined();
+  });
+  it("lets a failed check throw, so the caller decides whether to show it", async () => {
+    await expect(findUpdate(deps({ check: async () => Promise.reject(new Error("offline")) }))).rejects.toThrow("offline");
+  });
+});
+
+describe("download progress", () => {
+  it("counts bytes against the size the server announced", () => {
+    let p = applyEvent(startProgress(), { event: "Started", data: { contentLength: 1000 } });
+    p = applyEvent(p, { event: "Progress", data: { chunkLength: 250 } });
+    p = applyEvent(p, { event: "Progress", data: { chunkLength: 170 } });
+    expect(p).toEqual({ downloaded: 420, total: 1000, done: false });
+    expect(progressText(p)).toBe("Downloading 42%");
+  });
+  it("shows megabytes when the size is unknown", () => {
+    let p = applyEvent(startProgress(), { event: "Started", data: {} });
+    p = applyEvent(p, { event: "Progress", data: { chunkLength: 1_572_864 } });
+    expect(progressText(p)).toBe("Downloading 1.5 MB");
+  });
+  it("never shows more than 100%", () => {
+    let p = applyEvent(startProgress(), { event: "Started", data: { contentLength: 100 } });
+    p = applyEvent(p, { event: "Progress", data: { chunkLength: 150 } });
+    expect(progressText(p)).toBe("Downloading 100%");
+  });
+  it("says the installer is starting once the download finishes", () => {
+    const p = applyEvent(startProgress(), { event: "Finished" });
+    expect(p.done).toBe(true);
+    expect(progressText(p)).toMatch(/installer/i);
+  });
+  it("says it is starting before any bytes arrive", () => {
+    expect(progressText(startProgress())).toBe("Starting download");
+  });
+});
+
+describe("checkMessage", () => {
+  it("has a plain line for each result of a manual check", () => {
+    expect(checkMessage({ kind: "current" })).toBe("You have the latest version.");
+    expect(checkMessage({ kind: "unavailable" })).toMatch(/cannot update itself/);
+    expect(checkMessage({ kind: "available", version: "1.0.1", update: fakeUpdate })).toBe("Ferrule 1.0.1 is available.");
+  });
+});
