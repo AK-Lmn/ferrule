@@ -67,6 +67,14 @@ pnpm tauri build --no-bundle
 
 This produces `ferrule.exe` and `ferrule-hook.exe` in `src-tauri/target/release`. Keep them in the same folder: the Auto screen refuses to switch anything on if it cannot find the hook next to the app. A cold release build takes several minutes.
 
+To build the Windows installer, which carries the hook:
+
+```powershell
+pnpm build:app --bundles nsis
+```
+
+The installer is written to `src-tauri/target/release/bundle/nsis`. It installs for the current user and needs no admin rights.
+
 ## Tests
 
 ```powershell

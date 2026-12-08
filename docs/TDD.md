@@ -303,7 +303,7 @@ Auto-trigger. What is built, and what each harness honestly gets.
   - Not honoured: the `CLAUDE_CONFIG_DIR` variable. The path is `~/.claude/settings.json`.
 - **Files in `%APPDATA%\Ferrule`:** `auto.json` (per harness: enabled, skills folder), `triggers.json` (rules by lowercase skill name), `hook-state.json` (dedupe). Rules live here, never inside a skill folder. Saving rules validates regex, caps at 50 rules of 200 characters, drops duplicates, and removes an entry that is empty and not muted. A corrupt file is never overwritten.
 - **Auto screen** (AutoPanel.tsx, auto.ts; commands `get_auto_view`, `set_auto`, `test_auto_prompt`, `get_triggers`, `save_triggers`). Harness cards with Turn on / Turn off / Repair, a "Try a prompt" box that shows what would load or suggest with the saved rules (it works before auto-trigger is on and sends nothing anywhere), and a per-skill rules editor. Looking at the screen writes nothing.
-- **Packaging.** With `--no-bundle` the hook sits next to `ferrule.exe`, and the screen refuses to switch on if it is missing. Shipping it inside the installer needs `bundle.externalBin`; that belongs to v1.0.
+- **Packaging.** With `--no-bundle` the hook sits next to `ferrule.exe`, and the screen refuses to switch on if it is missing. The installer now carries it too (see the v1.0 notes below).
 - **Still to build for v0.3:** nothing planned. Description sharpening (below) was the last slice.
 
 ### OpenCode plugin (opencode.rs, plugins/opencode-server.js)
@@ -339,3 +339,15 @@ Codex, Antigravity and Paseo have no hook, so they pick a skill by matching the 
 - **Safety.** The commands only act on ids from the scan list (`sharpen::find`), so a request cannot point at an arbitrary file.
 
 Verified: 51 Rust tests for the text rewrite, backup, undo, copies and list; frontend helpers tested; an end-to-end run of the release exe against the fake home. Not verified: that Codex or Antigravity then match the skill more often. Whether they do depends on their own matching, which Ferrule cannot observe.
+
+## 18. v1.0 build notes
+
+Slices, in order: hook in the installer, installer polish, release workflow, npm wrapper, updater, macOS and Linux. Each has a task in Notion.
+
+### Hook in the installer (scripts/, src-tauri/tauri.bundle.conf.json)
+
+- **How.** Tauri copies a sidecar named in `bundle.externalBin` next to the app and drops the target triple from its name, so `binaries/ferrule-hook-x86_64-pc-windows-msvc.exe` becomes `ferrule-hook.exe`. That is the path the app already looks for (`current_exe()` with the file name swapped).
+- **Bundle-only config.** `externalBin` lives in `src-tauri/tauri.bundle.conf.json`, merged in by `tauri build --config`. Tauri checks that a sidecar exists whenever it builds, so putting it in `tauri.conf.json` would break `cargo test` and `tauri dev` for anyone who had not built the hook first. A test guards that the everyday config stays free of it.
+- **Build.** `pnpm build:app` runs `scripts/prepare-hook.mjs` (release build of the `ferrule-hook` binary, then a copy into the git-ignored `src-tauri/binaries/` under the sidecar name, honouring `CARGO_TARGET_DIR` and `TAURI_ENV_TARGET_TRIPLE`) and then `tauri build`. Pass `--bundles nsis` to skip the MSI.
+- **Verified (Windows 11, 2026-12-08).** The NSIS installer is 2.2 MB. Installed silently into a temporary folder it holds `ferrule.exe`, `ferrule-hook.exe` and `uninstall.exe`. The installed hook, run against a fake home with a keyword rule, printed the skill text for a matching prompt. Silent uninstall removed the files, the folder and the per-user uninstall registry entry.
+- **Not checked:** the MSI with this change, and the installed app's Auto screen (the hook path logic is the same code as the unbundled build, covered by the existing end-to-end runs).

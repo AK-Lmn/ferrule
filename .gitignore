@@ -27,3 +27,4 @@ dist-ssr
 public/sample-scan.json
 src-tauri/target
 src-tauri/gen/schemas
+src-tauri/binaries
