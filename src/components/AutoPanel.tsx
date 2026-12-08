@@ -13,10 +13,11 @@ import {
   switchableHarnesses,
   testAutoPrompt,
   uniqueSkillNames,
-  type Tone,
 } from "../lib/auto";
 import { errorText } from "../lib/manage";
 import type { AutoView, Skill, TestMatch, TriggerFile, Triggers } from "../lib/types";
+import { area, btn, btnPrimary, field, heading, label, section, select, status as statusText, toneText } from "../ui";
+import { Problem } from "./Notice";
 import { SharpenPanel } from "./SharpenPanel";
 
 interface Props {
@@ -24,19 +25,6 @@ interface Props {
   onClose: () => void;
 }
 
-const labelClass = "font-mono text-[11px] uppercase tracking-[0.1em] text-dim";
-const buttonClass =
-  "border px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] focus-visible:outline-1 focus-visible:outline-text disabled:cursor-not-allowed disabled:opacity-40";
-const areaClass =
-  "mt-1 w-full border border-line bg-panel px-3 py-2 font-mono text-[12px] placeholder:text-dim focus-visible:outline-1 focus-visible:outline-text";
-
-const toneClass: Record<Tone, string> = {
-  on: "border-text bg-text text-ink",
-  off: "border-line text-dim",
-  warn: "border-signal text-signal",
-  blocked: "border-signal text-signal",
-  native: "border-line text-dim",
-};
 
 const blank: Triggers = { keywords: [], regex: [], globs: [], muted: false };
 
@@ -130,40 +118,39 @@ export function AutoPanel({ skills, onClose }: Props) {
   const running = switchable.filter((h) => h.enabled);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+    <div>
       {error && (
-        <div role="alert" className="border border-signal bg-panel p-4">
-          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Could not continue</p>
-          <p className="mt-1 break-words text-dim">{error}</p>
-        </div>
+        <Problem title="Could not continue" className="mb-6 px-4">
+          {error}
+        </Problem>
       )}
 
-      <section className="border border-line bg-panel">
-        <h2 className="border-b border-line px-4 py-2 font-mono text-[11px] uppercase tracking-[0.1em]">Auto-trigger by harness</h2>
-        {!view && !error && <p className="p-4 text-dim">Checking harnesses…</p>}
-        <ul>
+      <section className={section}>
+        <h2 className={heading}>Auto-trigger by harness</h2>
+        {!view && !error && <p className="mt-2 text-dim">Checking harnesses…</p>}
+        <ul className="mt-3 border-t border-rule">
           {view?.harnesses
             .filter((h) => h.id !== "agents")
             .map((h) => {
               const status = statusFor(h);
               const action = actionFor(h);
               return (
-                <li key={h.id} className="flex items-start justify-between gap-4 border-b border-line px-4 py-3 last:border-b-0">
+                <li key={h.id} className="flex items-start justify-between gap-6 border-b border-rule py-3">
                   <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{h.displayName}</span>
-                      <span className={`border px-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${toneClass[status.tone]}`}>{status.label}</span>
+                    <p className="flex flex-wrap items-baseline gap-x-3">
+                      <span className={label}>{h.displayName}</span>
+                      <span className={`${statusText} ${toneText[status.tone]}`}>{status.label}</span>
                     </p>
                     <p className="mt-0.5 text-dim">{h.explain}</p>
-                    {h.blocker && !h.enabled && <p className="mt-0.5 break-words text-signal">{h.blocker}</p>}
-                    {h.error && <p className="mt-0.5 break-words text-signal">{h.error}</p>}
+                    {h.blocker && !h.enabled && <p className="mt-0.5 break-words text-problem">{h.blocker}</p>}
+                    {h.error && <p className="mt-0.5 break-words text-problem">{h.error}</p>}
                   </div>
                   {action && (
                     <button
                       type="button"
                       disabled={busyId !== undefined}
                       onClick={() => void toggle(h.id, action.on)}
-                      className={`${buttonClass} shrink-0 ${action.on ? "border-text bg-text text-ink" : "border-line hover:bg-panel-2"}`}
+                      className={action.on ? btnPrimary : btn}
                     >
                       {busyId === h.id ? "Working" : action.label}
                     </button>
@@ -173,7 +160,7 @@ export function AutoPanel({ skills, onClose }: Props) {
             })}
         </ul>
         {running.map((h) => (
-          <p key={h.id} className="border-t border-line px-4 py-3 text-dim">
+          <p key={h.id} className="mt-3 text-dim">
             {h.id === "opencode"
               ? "To see it work in OpenCode, start a new session and send a prompt that fits one of your skills. OpenCode does not keep the added text in the chat, so a skill is present only for the prompt that matched. If nothing happens, restart OpenCode once."
               : "To see it work, start a new Claude Code chat and send a prompt that fits one of your skills. The skill text is added before Claude answers."}
@@ -181,12 +168,12 @@ export function AutoPanel({ skills, onClose }: Props) {
         ))}
       </section>
 
-      <section className="border border-line bg-panel p-4">
-        <label htmlFor="auto-test" className={labelClass}>
+      <section className={section}>
+        <label htmlFor="auto-test" className={heading}>
           Try a prompt
         </label>
         <p className="mt-1 text-dim">See what {testName} would load or suggest for it, with the rules saved below. Nothing is sent anywhere.</p>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-3 flex gap-2">
           {switchable.length > 1 && (
             <select
               aria-label="Harness to test"
@@ -195,7 +182,7 @@ export function AutoPanel({ skills, onClose }: Props) {
                 setTestHarness(e.target.value);
                 setResults(undefined);
               }}
-              className="border border-line bg-panel px-2 py-2 focus-visible:outline-1 focus-visible:outline-text"
+              className={`${select} w-44`}
             >
               {switchable.map((h) => (
                 <option key={h.id} value={h.id}>
@@ -215,14 +202,9 @@ export function AutoPanel({ skills, onClose }: Props) {
               if (e.key === "Enter" && prompt.trim() && !testing) void runTest();
             }}
             placeholder="Extract the text from this PDF"
-            className="min-w-0 flex-1 border border-line bg-panel px-3 py-2 placeholder:text-dim focus-visible:outline-1 focus-visible:outline-text"
+            className={field}
           />
-          <button
-            type="button"
-            disabled={!prompt.trim() || testing}
-            onClick={() => void runTest()}
-            className={`${buttonClass} border-text bg-text text-ink`}
-          >
+          <button type="button" disabled={!prompt.trim() || testing} onClick={() => void runTest()} className={btnPrimary}>
             {testing ? "Testing" : "Test"}
           </button>
         </div>
@@ -231,11 +213,11 @@ export function AutoPanel({ skills, onClose }: Props) {
             {results.length === 0 ? (
               <p className="text-dim">Nothing would fire. {testName} would use its own matching.</p>
             ) : (
-              <ul className="space-y-1">
+              <ul className="border-t border-rule">
                 {results.map((r) => (
-                  <li key={r.name} className="flex flex-wrap items-baseline gap-2">
-                    <span className="border border-line px-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">{r.action === "load" ? "Loads" : "Suggests"}</span>
-                    <span className="font-medium">{r.name}</span>
+                  <li key={r.name} className="grid grid-cols-[80px_minmax(0,220px)_minmax(0,1fr)] items-baseline gap-x-4 border-b border-rule py-2">
+                    <span className={`${statusText} ${r.action === "load" ? "text-el-oc" : "text-dim"}`}>{r.action === "load" ? "Loads" : "Suggests"}</span>
+                    <span className="truncate font-semibold">{r.name}</span>
                     <span className="text-dim">{r.reason}</span>
                   </li>
                 ))}
@@ -247,22 +229,22 @@ export function AutoPanel({ skills, onClose }: Props) {
 
       <SharpenPanel triggers={triggers} />
 
-      <section className="border border-line bg-panel">
-        <h2 className="border-b border-line px-4 py-2 font-mono text-[11px] uppercase tracking-[0.1em]">Rules per skill</h2>
-        <p className="border-b border-line px-4 py-2 text-dim">
+      <section className={section}>
+        <h2 className={heading}>Rules per skill</h2>
+        <p className="mt-1 text-dim">
           With no rules, a skill is matched on its name and description. Add keywords, patterns or file patterns to say exactly when it should load. Rules are kept in Ferrule&apos;s own
           folder, never in the skill.
         </p>
-        {names.length === 0 && <p className="p-4 text-dim">No skills found yet.</p>}
-        <ul>
+        {names.length === 0 && <p className="mt-3 text-dim">No skills found yet.</p>}
+        <ul className="mt-3 border-t border-rule">
           {names.map((name, i) => {
             const open = editing === name;
             return (
-              <li key={name} className="border-b border-line last:border-b-0">
-                <div className="flex items-center justify-between gap-4 px-4 py-2">
-                  <div className="min-w-0">
-                    <span className="truncate font-medium">{name}</span>
-                    <span className="ml-3 text-dim">{rulesSummary(triggers?.skills[name.toLowerCase()])}</span>
+              <li key={name} className={`border-b border-rule ${open ? "bg-raised" : ""}`}>
+                <div className="flex min-h-12 items-center justify-between gap-4 px-3 py-1.5">
+                  <div className="flex min-w-0 items-baseline gap-3">
+                    <span className="truncate font-semibold">{name}</span>
+                    <span className="truncate text-dim">{rulesSummary(triggers?.skills[name.toLowerCase()])}</span>
                   </div>
                   {!open && (
                     <button
@@ -270,46 +252,46 @@ export function AutoPanel({ skills, onClose }: Props) {
                       disabled={saving || !triggers}
                       onClick={() => startEdit(name)}
                       aria-label={`Edit rules for ${name}`}
-                      className={`${buttonClass} shrink-0 border-line hover:bg-panel-2`}
+                      className={`${btn} h-8`}
                     >
                       Edit
                     </button>
                   )}
                 </div>
                 {open && (
-                  <div className="space-y-3 border-t border-line bg-panel-2 px-4 py-3">
+                  <div className="space-y-4 px-3 pb-4">
                     <div>
-                      <label htmlFor={`kw-${i}`} className={labelClass}>
+                      <label htmlFor={`kw-${i}`} className={label}>
                         Keywords
                       </label>
-                      <textarea id={`kw-${i}`} rows={2} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="pdf, acrobat" className={areaClass} />
+                      <textarea id={`kw-${i}`} rows={2} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="pdf, acrobat" className={`${area} mt-1`} />
                     </div>
                     <div>
-                      <label htmlFor={`re-${i}`} className={labelClass}>
-                        Patterns (one per line)
+                      <label htmlFor={`re-${i}`} className={label}>
+                        Patterns, one per line
                       </label>
-                      <textarea id={`re-${i}`} rows={2} value={regex} onChange={(e) => setRegex(e.target.value)} placeholder={"\\bABC-\\d+\\b"} spellCheck={false} className={areaClass} />
+                      <textarea id={`re-${i}`} rows={2} value={regex} onChange={(e) => setRegex(e.target.value)} placeholder={"\\bABC-\\d+\\b"} spellCheck={false} className={`${area} mt-1`} />
                     </div>
                     <div>
-                      <label htmlFor={`gl-${i}`} className={labelClass}>
-                        File patterns (one per line)
+                      <label htmlFor={`gl-${i}`} className={label}>
+                        File patterns, one per line
                       </label>
-                      <textarea id={`gl-${i}`} rows={2} value={globs} onChange={(e) => setGlobs(e.target.value)} placeholder="**/*.pdf" spellCheck={false} className={areaClass} />
+                      <textarea id={`gl-${i}`} rows={2} value={globs} onChange={(e) => setGlobs(e.target.value)} placeholder="**/*.pdf" spellCheck={false} className={`${area} mt-1`} />
                     </div>
                     <label className="flex items-center gap-2">
                       <input type="checkbox" checked={muted} onChange={(e) => setMuted(e.target.checked)} />
                       <span>Never trigger this skill automatically</span>
                     </label>
                     {ruleError && (
-                      <p role="alert" className="break-words text-signal">
+                      <p role="alert" className="break-words text-problem">
                         {ruleError}
                       </p>
                     )}
                     <div className="flex gap-2">
-                      <button type="button" disabled={saving} onClick={() => void save()} className={`${buttonClass} border-text bg-text text-ink`}>
+                      <button type="button" disabled={saving} onClick={() => void save()} className={btnPrimary}>
                         {saving ? "Saving" : "Save rules"}
                       </button>
-                      <button type="button" disabled={saving} onClick={() => setEditing(undefined)} className={`${buttonClass} border-line hover:bg-panel-2`}>
+                      <button type="button" disabled={saving} onClick={() => setEditing(undefined)} className={btn}>
                         Cancel
                       </button>
                     </div>
@@ -321,8 +303,8 @@ export function AutoPanel({ skills, onClose }: Props) {
         </ul>
       </section>
 
-      <div>
-        <button type="button" onClick={onClose} className={`${buttonClass} border-line hover:bg-panel-2`}>
+      <div className="border-t border-rule pt-6">
+        <button type="button" onClick={onClose} className={btn}>
           Done
         </button>
       </div>

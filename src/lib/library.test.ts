@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterSkills, libraryStats, skillState, duplicateGroupFor } from "./library";
+import { activeFilters, filterSkills, libraryStats, skillState, duplicateGroupFor } from "./library";
 import type { DuplicateGroup, HarnessInfo, ScanResult, Skill } from "./types";
 
 const dep = (harnessId: string, legacy = false) => ({
@@ -59,9 +59,32 @@ describe("filterSkills", () => {
     expect(filterSkills(skills, { onlyDuplicates: true, duplicateIds: dupIds }).map((s) => s.name)).toEqual(["pdf-review"]);
   });
 
+  it("can show only invisible skills", () => {
+    const hidden = skill("old-one", "", [dep("antigravity", true)]);
+    expect(filterSkills([...skills, hidden], { onlyInvisible: true }).map((s) => s.name)).toEqual(["old-one"]);
+  });
+
   it("sorts by name, case-insensitively", () => {
     const out = filterSkills([skill("b-skill", ""), skill("A-skill", "")], {});
     expect(out.map((s) => s.name)).toEqual(["A-skill", "b-skill"]);
+  });
+});
+
+describe("activeFilters", () => {
+  const hs = [harness("opencode")].map((h) => ({ ...h, displayName: "OpenCode" }));
+
+  it("names each filter that is on, in a fixed order", () => {
+    expect(activeFilters({ query: "  pdf ", harnessId: "opencode", onlyDuplicates: true, onlyInvisible: true }, hs)).toEqual([
+      { key: "duplicates", label: "duplicates" },
+      { key: "invisible", label: "invisible" },
+      { key: "harness", label: "in OpenCode" },
+      { key: "query", label: "matching “pdf”" },
+    ]);
+  });
+
+  it("is empty when nothing is filtered, and falls back to the id for an unknown harness", () => {
+    expect(activeFilters({ query: " " }, hs)).toEqual([]);
+    expect(activeFilters({ harnessId: "zed" }, hs)).toEqual([{ key: "harness", label: "in zed" }]);
   });
 });
 

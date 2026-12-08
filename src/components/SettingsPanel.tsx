@@ -12,6 +12,8 @@ import {
   type Draft,
 } from "../lib/settings";
 import type { LinkMode, SettingsView } from "../lib/types";
+import { Problem } from "./Notice";
+import { btn, btnDanger, btnPrimary, fieldMono, heading, label, link, section, select } from "../ui";
 
 interface Props {
   /** Leave the screen. */
@@ -21,14 +23,11 @@ interface Props {
 }
 
 const MODES: Array<{ value: LinkMode; label: string }> = [
-  { value: "junction", label: "Junction (no admin needed)" },
-  { value: "symlink", label: "Symlink (needs Developer Mode)" },
+  { value: "junction", label: "Junction (no admin)" },
+  { value: "symlink", label: "Symlink (Developer Mode)" },
   { value: "copy", label: "Real copy" },
 ];
 
-const labelClass = "font-mono text-[11px] uppercase tracking-[0.1em] text-dim";
-const inputClass =
-  "w-full min-w-0 border bg-panel px-3 py-2 font-mono text-[12px] placeholder:text-dim focus-visible:outline-1 focus-visible:outline-text aria-[invalid=true]:border-signal border-line";
 
 export function SettingsPanel({ onClose, onSaved }: Props) {
   const [view, setView] = useState<SettingsView | undefined>();
@@ -61,16 +60,17 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
 
   if (loadError) {
     return (
-      <div role="alert" className="border border-signal bg-panel p-4">
-        <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Could not load settings</p>
-        <p className="mt-1 text-dim">{loadError}</p>
-        <button type="button" onClick={onClose} className="mt-3 border border-line px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] hover:bg-panel-2">
+      <div>
+        <Problem title="Could not load settings" className="px-4">
+          {loadError}
+        </Problem>
+        <button type="button" onClick={onClose} className={`${btn} mt-4`}>
           Back
         </button>
       </div>
     );
   }
-  if (!view || !draft) return <p className={labelClass}>Loading settings…</p>;
+  if (!view || !draft) return <p className="text-dim">Loading settings…</p>;
 
   const edit = (next: Draft) => {
     setDraft(next);
@@ -100,9 +100,9 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-      <section className="border border-line bg-panel p-4">
-        <label htmlFor="shared-dir" className={labelClass}>
+    <div>
+      <section className={section}>
+        <label htmlFor="shared-dir" className={heading}>
           Shared skills folder
         </label>
         <p className="mt-1 text-dim">Where the one real copy of each installed skill lives. New installs go here.</p>
@@ -114,10 +114,10 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
           aria-describedby={errors.shared ? "shared-dir-error" : undefined}
           onChange={(e) => edit({ ...draft, sharedDir: e.target.value })}
           spellCheck={false}
-          className={`${inputClass} mt-2`}
+          className={`${fieldMono} mt-3`}
         />
         {errors.shared && (
-          <p id="shared-dir-error" className="mt-1 text-signal">
+          <p id="shared-dir-error" className="mt-1 text-problem">
             {errors.shared}
           </p>
         )}
@@ -125,29 +125,29 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
           <button
             type="button"
             onClick={() => edit({ ...draft, sharedDir: view.defaultSharedDir })}
-            className="mt-2 font-mono text-[11px] uppercase tracking-[0.1em] text-dim underline hover:text-text"
+            className={`${link} mt-2`}
           >
             Use default
           </button>
         )}
       </section>
 
-      <section className="border border-line bg-panel">
-        <h2 className="border-b border-line px-4 py-2 font-mono text-[11px] uppercase tracking-[0.1em]">Harnesses</h2>
-        <p className="border-b border-line px-4 py-2 text-dim">
+      <section className={section}>
+        <h2 className={heading}>Harnesses</h2>
+        <p className="mt-1 text-dim">
           The folder each harness reads skills from, and how Ferrule puts a skill there. A new mode applies to skills you
           turn on from now on. Skills already on keep theirs; switch one with To copy or To link on its row.
         </p>
-        <ul>
+        <ul className="mt-4 border-t border-rule">
           {view.harnesses.map((h) => {
             const d = draft.harnesses[h.id];
             const error = errors[h.id];
             const warning = modeWarning(h, d.mode);
             const customDir = d.dir.trim() !== "" && d.dir.trim() !== (h.defaultSkillsDir ?? "");
             return (
-              <li key={h.id} className="grid gap-x-4 gap-y-2 border-b border-line px-4 py-3 last:border-b-0 md:grid-cols-[180px_minmax(0,1fr)_220px]">
+              <li key={h.id} className="grid gap-x-4 gap-y-2 border-b border-rule py-3 md:grid-cols-[150px_minmax(0,1fr)_250px]">
                 <div className="min-w-0">
-                  <p className="font-medium">{h.displayName}</p>
+                  <p className={label}>{h.displayName}</p>
                   {h.note && <p className="mt-0.5 text-dim">{h.note}</p>}
                 </div>
                 <div className="min-w-0">
@@ -162,10 +162,10 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
                     aria-describedby={error ? `dir-${h.id}-error` : undefined}
                     onChange={(e) => edit({ ...draft, harnesses: { ...draft.harnesses, [h.id]: { ...d, dir: e.target.value } } })}
                     spellCheck={false}
-                    className={inputClass}
+                    className={fieldMono}
                   />
                   {error && (
-                    <p id={`dir-${h.id}-error`} className="mt-1 text-signal">
+                    <p id={`dir-${h.id}-error`} className="mt-1 text-problem">
                       {error}
                     </p>
                   )}
@@ -173,7 +173,7 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
                     <button
                       type="button"
                       onClick={() => edit({ ...draft, harnesses: { ...draft.harnesses, [h.id]: { ...d, dir: h.defaultSkillsDir ?? "" } } })}
-                      className="mt-1 font-mono text-[11px] uppercase tracking-[0.1em] text-dim underline hover:text-text"
+                      className={`${link} mt-1`}
                     >
                       Use default
                     </button>
@@ -189,7 +189,7 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
                     onChange={(e) =>
                       edit({ ...draft, harnesses: { ...draft.harnesses, [h.id]: { ...d, mode: e.target.value as LinkMode } } })
                     }
-                    className="w-full border border-line bg-panel px-2 py-2 font-mono text-[12px] focus-visible:outline-1 focus-visible:outline-text"
+                    className={select}
                   >
                     {MODES.map((m) => (
                       <option key={m.value} value={m.value}>
@@ -197,7 +197,7 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
                       </option>
                     ))}
                   </select>
-                  {warning && <p className="mt-1 text-signal">{warning}</p>}
+                  {warning && <p className="mt-1 text-problem">{warning}</p>}
                 </div>
               </li>
             );
@@ -206,36 +206,35 @@ export function SettingsPanel({ onClose, onSaved }: Props) {
       </section>
 
       {saveError && (
-        <div role="alert" className="border border-signal bg-panel p-4">
-          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Not saved</p>
-          <p className="mt-1 text-dim">{saveError}</p>
-        </div>
+        <Problem title="Not saved" className="mb-4 px-4">
+          {saveError}
+        </Problem>
       )}
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 pb-8">
         <button
           type="button"
           disabled={!canSave}
           onClick={() => void save()}
-          className="border border-text bg-text px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] text-ink focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-text disabled:cursor-not-allowed disabled:opacity-40"
+          className={btnPrimary}
         >
           {saving ? "Saving" : "Save"}
         </button>
         <button
           type="button"
           onClick={back}
-          className={`border px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] focus-visible:outline-1 focus-visible:outline-text ${
-            armed ? "border-signal bg-signal text-ink" : "border-line hover:bg-panel-2"
-          }`}
+          className={armed ? btnDanger : btn}
         >
           {armed ? "Discard changes" : dirty ? "Cancel" : "Back"}
         </button>
-        <span role="status" className="font-mono text-[11px] uppercase tracking-[0.1em] text-dim">
+        <span role="status" className="text-dim">
           {saved ? "Saved" : dirty && Object.keys(errors).length > 0 ? "Fix the highlighted fields to save" : ""}
         </span>
       </div>
 
-      <UpdateCheck />
+      <div className="border-t border-rule pt-6">
+        <UpdateCheck />
+      </div>
     </div>
   );
 }

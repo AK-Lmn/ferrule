@@ -1,24 +1,79 @@
 @import "tailwindcss";
 
+/* Table of Skills: chart paper, one-pixel rules, ink, and one colour family per harness. */
 @theme {
-  --color-ink: #050506;
-  --color-panel: #0c0d10;
-  --color-panel-2: #121419;
-  --color-line: #23262d;
-  --color-text: #d5dae2;
-  --color-dim: #7d8594;
-  --color-signal: #d81d14;
-  --color-ok: #4ade80;
-  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --font-sans: "Mona Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --color-ground: #f5f5f2;
+  --color-raised: #ffffff;
+  --color-rule: #d9d9d3;
+  --color-rule-strong: #b4b4ad;
+  --color-ink: #17191e;
+  --color-ink-hover: #2c2f37;
+  --color-dim: #5a5f69;
+  --color-problem: #b42318;
+  --color-problem-soft: #fbecea;
+
+  --color-el-cc: #c2441e;
+  --color-el-cx: #2f6fd0;
+  --color-el-oc: #187a5a;
+  --color-el-ag: #c2417f;
+  --color-el-pa: #e0a82e;
+  --color-el-sh: #5f6672;
+  --color-el-other: #3b3f47;
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
 }
 
-html, body, #root { height: 100%; }
+html,
+body,
+#root {
+  height: 100%;
+}
+
 body {
   margin: 0;
-  background: var(--color-ink);
-  color: var(--color-text);
+  background: var(--color-ground);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 14px;
+  line-height: 1.45;
+  caret-color: var(--color-ink);
+  scrollbar-color: var(--color-rule-strong) transparent;
 }
-::selection { background: color-mix(in srgb, var(--color-signal) 45%, transparent); }
+
+::selection {
+  background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-ink);
+}
+
+/* The chart: a name column, then one fixed column per harness. */
+.chart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(var(--cols), var(--col-w, 72px));
+}
+
+@media (max-width: 960px) {
+  .chart-grid {
+    --col-w: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

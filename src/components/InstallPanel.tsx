@@ -13,6 +13,8 @@ import {
 } from "../lib/install";
 import { errorText } from "../lib/manage";
 import type { HarnessInfo, Preview, PreviewSkill } from "../lib/types";
+import { btn, btnPrimary, fieldMono, heading, label, section } from "../ui";
+import { Problem } from "./Notice";
 
 interface Props {
   harnesses: HarnessInfo[];
@@ -21,10 +23,6 @@ interface Props {
   /** A skill was installed, so the library should rescan. */
   onInstalled: () => void;
 }
-
-const labelClass = "font-mono text-[11px] uppercase tracking-[0.1em] text-dim";
-const buttonClass =
-  "border px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] focus-visible:outline-1 focus-visible:outline-text disabled:cursor-not-allowed disabled:opacity-40";
 
 const statusLabel = (s: PreviewSkill["status"]) =>
   s === "installed" ? "Already installed" : s === "conflict" ? "Name taken" : undefined;
@@ -109,15 +107,15 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
     setTargets((cur) => (cur.includes(id) ? cur.filter((t) => t !== id) : [...cur, id]));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-      <section className="border border-line bg-panel p-4">
-        <label htmlFor="install-link" className={labelClass}>
+    <div>
+      <section className={section}>
+        <label htmlFor="install-link" className={heading}>
           GitHub link, folder or archive
         </label>
         <p className="mt-1 text-dim">
           A GitHub repo or owner/repo@skill, a skill folder, or a .zip or .skill file. Ferrule lists the skills it finds and installs only what you pick.
         </p>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-3 flex gap-2">
           <input
             id="install-link"
             value={input}
@@ -128,45 +126,39 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
             }}
             spellCheck={false}
             disabled={installing}
-            className="min-w-0 flex-1 border border-line bg-panel px-3 py-2 font-mono text-[12px] placeholder:text-dim focus-visible:outline-1 focus-visible:outline-text"
+            className={fieldMono}
           />
-          <button
-            type="button"
-            disabled={!looksLikeLink(input) || busy}
-            onClick={() => void lookUp()}
-            className={`${buttonClass} border-text bg-text text-ink`}
-          >
+          <button type="button" disabled={!looksLikeLink(input) || busy} onClick={() => void lookUp()} className={btnPrimary}>
             {looking ? "Looking up" : "Look up"}
           </button>
         </div>
         <div className="mt-2 flex gap-2">
-          <button type="button" disabled={busy} onClick={() => void browse(browseFolder)} className={`${buttonClass} border-line hover:bg-panel-2`}>
+          <button type="button" disabled={busy} onClick={() => void browse(browseFolder)} className={btn}>
             Browse folder
           </button>
-          <button type="button" disabled={busy} onClick={() => void browse(browseArchive)} className={`${buttonClass} border-line hover:bg-panel-2`}>
+          <button type="button" disabled={busy} onClick={() => void browse(browseArchive)} className={btn}>
             Browse zip or .skill
           </button>
         </div>
       </section>
 
       {error && (
-        <div role="alert" className="border border-signal bg-panel p-4">
-          <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">Could not continue</p>
-          <p className="mt-1 break-words text-dim">{error}</p>
-        </div>
+        <Problem title="Could not continue" className="mb-6 px-4">
+          {error}
+        </Problem>
       )}
 
       {preview && !summary && (
         <>
-          <fieldset className="border border-line bg-panel">
+          <fieldset className={section}>
             <legend className="sr-only">Skill to install</legend>
-            <h2 className="border-b border-line px-4 py-2 font-mono text-[11px] uppercase tracking-[0.1em]">
+            <h2 className={heading}>
               {preview.skills.length === 1 ? "Found in" : `${preview.skills.length} skills in`} {preview.source}
             </h2>
-            <ul>
+            <ul className="mt-3 border-t border-rule">
               {preview.skills.map((s, i) => (
-                <li key={s.subpath || "root"} className="border-b border-line last:border-b-0">
-                  <label className="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-panel-2">
+                <li key={s.subpath || "root"} className="border-b border-rule">
+                  <label className={`flex cursor-pointer items-start gap-3 px-3 py-3 hover:bg-raised ${picked === i ? "bg-raised" : ""}`}>
                     <input
                       type="radio"
                       name="skill"
@@ -178,16 +170,14 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
                       className="mt-1"
                     />
                     <span className="min-w-0">
-                      <span className="flex items-center gap-2">
-                        <span className="truncate font-medium">{s.name}</span>
+                      <span className="flex items-baseline gap-3">
+                        <span className="truncate font-semibold">{s.name}</span>
                         {statusLabel(s.status) && (
-                          <span className="border border-line px-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-dim">
-                            {statusLabel(s.status)}
-                          </span>
+                          <span className={`text-[12px] font-semibold ${s.status === "conflict" ? "text-problem" : "text-dim"}`}>{statusLabel(s.status)}</span>
                         )}
                       </span>
                       <span className="mt-0.5 block text-dim">{s.description || "No description"}</span>
-                      {s.subpath && <span className="mt-0.5 block font-mono text-[11px] text-dim">{s.subpath}</span>}
+                      {s.subpath && <span className="mt-0.5 block font-mono text-[12px] text-dim">{s.subpath}</span>}
                     </span>
                   </label>
                 </li>
@@ -196,8 +186,8 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
           </fieldset>
 
           {renaming && (
-            <section className="border border-signal bg-panel p-4">
-              <label htmlFor="install-folder" className={labelClass}>
+            <section className={section}>
+              <label htmlFor="install-folder" className={heading}>
                 Folder name
               </label>
               <p className="mt-1 text-dim">The shared folder already has a different skill called {skill?.folder}. Pick another name for this one.</p>
@@ -208,39 +198,39 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
                 aria-invalid={folderProblem ? true : undefined}
                 aria-describedby={folderProblem ? "install-folder-error" : undefined}
                 spellCheck={false}
-                className="mt-2 w-full border border-line bg-panel px-3 py-2 font-mono text-[12px] focus-visible:outline-1 focus-visible:outline-text aria-[invalid=true]:border-signal"
+                className={`${fieldMono} mt-3`}
               />
               {folderProblem && (
-                <p id="install-folder-error" className="mt-1 text-signal">
+                <p id="install-folder-error" className="mt-1 text-problem">
                   {folderProblem}
                 </p>
               )}
             </section>
           )}
 
-          <fieldset className="border border-line bg-panel p-4">
-            <legend className={`${labelClass} px-1`}>Turn on in</legend>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2">
+          <fieldset className={section}>
+            <legend className={`${heading} float-left w-full`}>Turn on in</legend>
+            <ul className="clear-both flex flex-wrap gap-x-6 gap-y-2 pt-3">
               {choices.map((h) => (
                 <li key={h.id}>
                   <label className="flex cursor-pointer items-center gap-2">
                     <input type="checkbox" checked={targets.includes(h.id)} onChange={() => toggleTarget(h.id)} />
-                    <span>{h.displayName}</span>
-                    {!h.detected && <span className="text-dim">(not found)</span>}
+                    <span className={label}>{h.displayName}</span>
+                    {!h.detected && <span className="text-dim">not found</span>}
                   </label>
                 </li>
               ))}
             </ul>
-            {targets.length === 0 && <p className="mt-2 text-dim">Pick at least one, or the skill would not show up anywhere.</p>}
+            {targets.length === 0 && <p className="mt-2 text-problem">Pick at least one, or the skill would not show up anywhere.</p>}
           </fieldset>
         </>
       )}
 
       {summary && (
-        <div role="status" className={`border bg-panel p-4 ${summary.ok ? "border-line" : "border-signal"}`}>
-          <p className="font-medium">{summary.text}</p>
+        <div role="status" className={`mb-6 px-4 py-3 ${summary.ok ? "bg-raised" : "bg-problem-soft"}`}>
+          <p className="font-semibold">{summary.text}</p>
           {summary.problems.length > 0 && (
-            <ul className="mt-2 space-y-1 text-dim">
+            <ul className="mt-1 space-y-0.5 text-ink">
               {summary.problems.map((p) => (
                 <li key={p}>Could not turn it on in {p}</li>
               ))}
@@ -249,18 +239,13 @@ export function InstallPanel({ harnesses, onClose, onInstalled }: Props) {
         </div>
       )}
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 border-t border-rule pt-6">
         {!summary && preview && (
-          <button
-            type="button"
-            disabled={!canInstall}
-            onClick={() => void install()}
-            className={`${buttonClass} border-text bg-text text-ink`}
-          >
+          <button type="button" disabled={!canInstall} onClick={() => void install()} className={btnPrimary}>
             {installing ? "Installing" : "Install"}
           </button>
         )}
-        <button type="button" disabled={installing} onClick={onClose} className={`${buttonClass} border-line hover:bg-panel-2`}>
+        <button type="button" disabled={installing} onClick={onClose} className={btn}>
           {summary ? "Done" : "Back"}
         </button>
       </div>

@@ -12,10 +12,9 @@ import {
   type PendingUpdate,
   type Progress,
 } from "../lib/update";
+import { btn, btnPrimary, heading } from "../ui";
 
-const label = "font-mono text-[11px] uppercase tracking-[0.1em]";
-const primary = `border border-text bg-text px-4 py-1.5 ${label} text-ink focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-text disabled:cursor-not-allowed disabled:opacity-40`;
-const secondary = `border border-line px-4 py-1.5 ${label} hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40`;
+
 
 /** Download and run the installer, tracking progress. On Windows the app closes when the installer starts. */
 function useInstall(update: PendingUpdate) {
@@ -43,19 +42,19 @@ function InstallControls({ version, update, onLater }: { version: string; update
   return (
     <>
       <div className="mt-3 flex items-center gap-3">
-        <button type="button" onClick={() => void install()} disabled={progress !== undefined} className={primary}>
+        <button type="button" onClick={() => void install()} disabled={progress !== undefined} className={btnPrimary}>
           {error ? "Try again" : `Install ${version}`}
         </button>
         {onLater && (
-          <button type="button" onClick={onLater} disabled={progress !== undefined} className={secondary}>
+          <button type="button" onClick={onLater} disabled={progress !== undefined} className={btn}>
             Later
           </button>
         )}
-        <span role="status" className={`${label} text-dim`}>
+        <span role="status" className="text-dim tabular-nums">
           {progress ? progressText(progress) : ""}
         </span>
       </div>
-      {error && <p className="mt-2 text-signal">The update did not install: {error}</p>}
+      {error && <p className="mt-2 text-problem">The update did not install: {error}</p>}
     </>
   );
 }
@@ -76,9 +75,9 @@ export function UpdateNotice() {
   }, []);
   if (!found) return null;
   return (
-    <section aria-label="Update available" className="border border-line bg-panel p-4">
-      <p className={`${label} text-text`}>Update available</p>
-      <p className="mt-1 text-dim">
+    <section aria-label="Update available" className="border-b border-rule bg-raised px-8 py-4">
+      <p className="font-semibold">Update available</p>
+      <p className="mt-0.5 text-dim">
         Ferrule {found.version} is ready. Installing closes Ferrule while the installer runs.
       </p>
       {found.notes && <p className="mt-1 whitespace-pre-line text-dim">{found.notes}</p>}
@@ -107,19 +106,19 @@ export function UpdateCheck() {
     }
   }, []);
   return (
-    <section aria-labelledby="updates-heading" className="border border-line bg-panel p-4">
-      <h2 id="updates-heading" className={`${label} text-text`}>
+    <section aria-labelledby="updates-heading">
+      <h2 id="updates-heading" className={heading}>
         Updates
       </h2>
       <div className="mt-3 flex items-center gap-3">
-        <button type="button" onClick={() => void run()} disabled={checking} className={secondary}>
+        <button type="button" onClick={() => void run()} disabled={checking} className={btn}>
           {checking ? "Checking" : "Check for updates"}
         </button>
         <span role="status" className="text-dim">
           {result ? checkMessage(result) : ""}
         </span>
       </div>
-      {error && <p className="mt-2 text-signal">{error}</p>}
+      {error && <p className="mt-2 text-problem">{error}</p>}
       {result?.kind === "available" && <InstallControls version={result.version} update={result.update} />}
     </section>
   );

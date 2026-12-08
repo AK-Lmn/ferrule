@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { driftLabel, repairAction, summarizeDrift } from "../lib/drift";
 import type { DriftItem } from "../lib/types";
+import { btn, btnDanger } from "../ui";
 
 interface Props {
   items: DriftItem[];
@@ -16,29 +17,26 @@ export function DriftPanel({ items, busyDest, onRepair, onForget }: Props) {
   if (items.length === 0) return null;
 
   return (
-    <section aria-label="Deployments that need attention" className="border border-signal bg-panel">
-      <h2 className="border-b border-line px-4 py-2 font-mono text-[11px] uppercase tracking-[0.1em] text-signal">
+    <section aria-labelledby="drift-heading" className="bg-problem-soft px-8 pb-2 pt-4">
+      <h2 id="drift-heading" className="font-semibold text-problem">
         {summarizeDrift(items)}
       </h2>
-      <ul>
+      <ul className="mt-2">
         {items.map((item) => {
           const action = repairAction(item);
           const busy = busyDest !== undefined;
           const isArmed = armed === item.dest;
           return (
-            <li key={item.dest} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-b border-line px-4 py-3 last:border-b-0">
+            <li key={item.dest} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 border-t border-problem/20 py-3">
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-medium">
-                    {item.skillName} <span className="text-dim">in {item.harnessName}</span>
-                  </span>
-                  <span className="border border-line px-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-dim">
-                    {driftLabel(item.kind)}
-                  </span>
-                </div>
+                <p className="flex flex-wrap items-baseline gap-x-3">
+                  <span className="font-semibold">{item.skillName}</span>
+                  <span className="text-dim">in {item.harnessName}</span>
+                  <span className="text-[12px] font-semibold text-problem">{driftLabel(item.kind)}</span>
+                </p>
                 <p className="mt-0.5 text-dim">{item.detail}</p>
               </div>
-              <div className="flex items-start gap-2">
+              <div className="flex gap-2">
                 {action.kind === "repair" && (
                   <button
                     type="button"
@@ -48,9 +46,7 @@ export function DriftPanel({ items, busyDest, onRepair, onForget }: Props) {
                       setArmed(undefined);
                       onRepair(item);
                     }}
-                    className={`border px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40 ${
-                      isArmed ? "border-signal bg-signal text-ink" : "border-line text-text hover:bg-panel-2"
-                    }`}
+                    className={`${isArmed ? btnDanger : btn} h-8`}
                   >
                     {isArmed ? "Confirm overwrite" : action.label}
                   </button>
@@ -60,7 +56,7 @@ export function DriftPanel({ items, busyDest, onRepair, onForget }: Props) {
                   disabled={busy}
                   title="Stop tracking this deployment. No files are changed."
                   onClick={() => onForget(item)}
-                  className="border border-line px-3 py-1 font-mono text-[11px] uppercase tracking-[0.1em] text-dim hover:bg-panel-2 focus-visible:outline-1 focus-visible:outline-text disabled:opacity-40"
+                  className={`${btn} h-8`}
                 >
                   Forget
                 </button>

@@ -28,3 +28,9 @@ public/sample-scan.json
 src-tauri/target
 src-tauri/gen/schemas
 src-tauri/binaries
+
+# Impeccable working files: review shots and sketches show local paths and skill names
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/
+.impeccable/hook.cache.json

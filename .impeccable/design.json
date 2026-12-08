@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T00:00:00Z",
+  "title": "Design System: Ferrule",
+  "extensions": {
+    "colorMeta": {
+      "ground": { "role": "neutral", "displayName": "Chart Paper", "canonical": "oklch(96.9% 0.004 106)", "tonalRamp": ["#0b0b0a", "#252524", "#424240", "#61615f", "#828280", "#a5a5a3", "#c9c9c7", "#eeeeed"] },
+      "raised": { "role": "neutral", "displayName": "Raised White", "canonical": "oklch(100% 0 0)", "tonalRamp": ["#0b0b0b", "#252525", "#424242", "#616161", "#828282", "#a5a5a5", "#c9c9c9", "#eeeeee"] },
+      "rule": { "role": "neutral", "displayName": "Hairline", "canonical": "oklch(88.4% 0.008 106)", "tonalRamp": ["#0b0b0a", "#252523", "#42423f", "#62625d", "#83837e", "#a5a5a1", "#c9c9c6", "#efefec"] },
+      "rule-strong": { "role": "neutral", "displayName": "Strong Hairline", "canonical": "oklch(76.8% 0.010 106)", "tonalRamp": ["#0b0b09", "#252522", "#42423e", "#62625c", "#83837d", "#a5a5a0", "#c9c9c5", "#efefec"] },
+      "ink": { "role": "primary", "displayName": "Chart Ink", "canonical": "oklch(21.4% 0.010 268)", "tonalRamp": ["#0a0b0d", "#242528", "#404246", "#5f6167", "#808288", "#a3a5aa", "#c7c9cd", "#edeef1"] },
+      "ink-hover": { "role": "primary", "displayName": "Ink Hover", "canonical": "oklch(30.6% 0.015 269)", "tonalRamp": ["#0a0b0e", "#232529", "#3f4248", "#5e6169", "#7f828b", "#a2a5ac", "#c7c9cf", "#edeef3"] },
+      "dim": { "role": "neutral", "displayName": "Dim Grey", "canonical": "oklch(48.5% 0.017 264)", "tonalRamp": ["#0a0b0e", "#23252a", "#3f4249", "#5d616b", "#7e828c", "#a1a5ad", "#c6c9d0", "#eceef3"] },
+      "problem": { "role": "tertiary", "displayName": "Problem Red", "canonical": "oklch(50.0% 0.182 29)", "tonalRamp": ["#230000", "#4d0100", "#7b150e", "#ac2b20", "#d45242", "#ee8171", "#ffafa1", "#ffdcd1"] },
+      "problem-soft": { "role": "tertiary", "displayName": "Problem Wash", "canonical": "oklch(95.4% 0.017 26)", "tonalRamp": ["#0e0a0a", "#2a2323", "#48403e", "#6a5e5d", "#8b7f7d", "#ada2a1", "#cfc7c6", "#f3edec"] },
+      "el-cc": { "role": "secondary", "displayName": "Claude Code Rust", "canonical": "oklch(55.8% 0.169 36)", "tonalRamp": ["#210000", "#4a0900", "#761f01", "#a63512", "#cd5a39", "#e8876b", "#ffb39c", "#ffdfce"] },
+      "el-cx": { "role": "secondary", "displayName": "Codex Blue", "canonical": "oklch(55.3% 0.164 258)", "tonalRamp": ["#000827", "#022252", "#123f82", "#245eb4", "#4681db", "#75a6f1", "#a3cbff", "#d3f0ff"] },
+      "el-oc": { "role": "secondary", "displayName": "OpenCode Green", "canonical": "oklch(51.7% 0.101 165)", "tonalRamp": ["#001007", "#002e1e", "#084e38", "#1c7154", "#459475", "#76b49a", "#a6d6c0", "#d5f8e8"] },
+      "el-ag": { "role": "secondary", "displayName": "Antigravity Magenta", "canonical": "oklch(57.5% 0.174 354)", "tonalRamp": ["#1f000d", "#470428", "#721846", "#a12e67", "#c85288", "#e480aa", "#feaecd", "#ffdbf1"] },
+      "el-pa": { "role": "secondary", "displayName": "Paseo Yellow", "canonical": "oklch(76.5% 0.144 81)", "tonalRamp": ["#170700", "#391f00", "#5e3a00", "#865700", "#a97800", "#c79e4f", "#e5c489", "#ffebc1"] },
+      "el-sh": { "role": "secondary", "displayName": "Shared Slate", "canonical": "oklch(50.8% 0.021 261)", "tonalRamp": ["#090b0f", "#22252b", "#3d424b", "#5b626c", "#7c838e", "#a0a5af", "#c5c9d1", "#ebeff5"] },
+      "el-other": { "role": "secondary", "displayName": "Unknown Graphite", "canonical": "oklch(36.7% 0.015 264)", "tonalRamp": ["#0a0b0e", "#232529", "#3f4248", "#5d6169", "#7e828b", "#a1a5ac", "#c6c9cf", "#eceef3"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The four counts in the summary line, tabular numerals." },
+      "symbol": { "displayName": "Symbol", "purpose": "Harness symbols: 24px in the head tile, 14px in a cell, 11px in the key." },
+      "headline": { "displayName": "Headline", "purpose": "The Ferrule wordmark in the top bar." },
+      "title": { "displayName": "Title", "purpose": "Section headings on settings, install, auto and update screens." },
+      "row-name": { "displayName": "Row name", "purpose": "Skill names in the chart, one line, truncated." },
+      "body": { "displayName": "Body", "purpose": "Descriptions, detail text, buttons and fields. Long text caps at 72ch." },
+      "label": { "displayName": "Label", "purpose": "Flags, status words, drift labels and the chart key." },
+      "caption": { "displayName": "Caption", "purpose": "Harness names and counts under the head tiles; wraps and balances at narrow widths." },
+      "mono": { "displayName": "Mono", "purpose": "Paths, folder ids and skipped entries only; 12px everywhere, fields included." }
+    },
+    "shadows": [],
+    "focus": [
+      { "name": "focus-ring", "value": "outline: 2px solid var(--color-ink); outline-offset: 2px", "purpose": "Global :focus-visible ring on every control, square." },
+      { "name": "column-pressed", "value": "outline: 1px solid var(--color-ink); outline-offset: -1px", "purpose": "Pressed harness column head, on a white fill." },
+      { "name": "selection", "value": "background: color-mix(in srgb, var(--color-ink) 16%, transparent); color: var(--color-ink)", "purpose": "Text selection highlight." }
+    ],
+    "rules": [
+      { "name": "rule-hairline", "value": "1px solid var(--color-rule)", "purpose": "Every divider, control border and off-cell outline." },
+      { "name": "rule-head", "value": "2px solid var(--color-ink)", "purpose": "Under the sticky column head only." },
+      { "name": "rule-problem", "value": "1px solid color-mix(in srgb, var(--color-problem) 20%, transparent)", "purpose": "Between drift items on the Problem Wash." }
+    ],
+    "motion": [
+      { "name": "color-change", "value": "color, background-color, border-color 150ms", "purpose": "Button hover and press." },
+      { "name": "busy-pulse", "value": "animate-pulse, motion-safe only", "purpose": "The one chart cell whose change is running." },
+      { "name": "reduced-motion", "value": "animation and transition durations 0.01ms", "purpose": "Global override under prefers-reduced-motion: reduce." }
+    ],
+    "breakpoints": [
+      { "name": "md", "value": "768px", "purpose": "Settings harness list goes from one column to three." },
+      { "name": "chart-narrow", "value": "960px", "purpose": "Below this window width harness columns narrow from 72px to 64px." }
+    ],
+    "measures": [
+      { "name": "top-bar", "value": "56px" },
+      { "name": "control", "value": "36px" },
+      { "name": "control-compact", "value": "32px" },
+      { "name": "harness-column", "value": "72px, 64px below 960px" },
+      { "name": "head-tile", "value": "44px" },
+      { "name": "cell", "value": "40px" },
+      { "name": "key-swatch", "value": "20px" },
+      { "name": "row", "value": "64px at rest" },
+      { "name": "page", "value": "880px max width" },
+      { "name": "search", "value": "520px max width" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Default action: white on the chart paper with a one-pixel rule.",
+      "html": "<button class=\"ds-btn\">Rescan</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid var(--color-rule, #d9d9d3); border-radius: 0; background: var(--color-raised, #ffffff); color: var(--color-ink, #17191e); font: 500 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; transition: color 150ms, background-color 150ms, border-color 150ms; cursor: pointer; } .ds-btn:hover { border-color: var(--color-ink, #17191e); } .ds-btn:active { background: var(--color-ground, #f5f5f2); } .ds-btn:focus-visible { outline: 2px solid var(--color-ink, #17191e); outline-offset: 2px; } .ds-btn:disabled { opacity: 0.45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen, such as Install skill.",
+      "html": "<button class=\"ds-btn-primary\">Install skill</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid var(--color-ink, #17191e); border-radius: 0; background: var(--color-ink, #17191e); color: var(--color-raised, #ffffff); font: 500 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; transition: background-color 150ms; cursor: pointer; } .ds-btn-primary:hover { background: var(--color-ink-hover, #2c2f37); } .ds-btn-primary:active { background: var(--color-ink, #17191e); } .ds-btn-primary:focus-visible { outline: 2px solid var(--color-ink, #17191e); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "The armed second click of an overwrite or discard, replacing a secondary button in place.",
+      "html": "<button class=\"ds-btn-danger\">Confirm overwrite</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 14px; border: 1px solid var(--color-problem, #b42318); border-radius: 0; background: var(--color-problem, #b42318); color: var(--color-raised, #ffffff); font: 500 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; transition: opacity 150ms; cursor: pointer; } .ds-btn-danger:hover { opacity: 0.9; } .ds-btn-danger:focus-visible { outline: 2px solid var(--color-ink, #17191e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Text and search fields; path fields switch to 12px Cascadia Mono.",
+      "html": "<input class=\"ds-field\" type=\"search\" placeholder=\"Search 251 skills by name or description\" aria-label=\"Search skills\">",
+      "css": ".ds-field { height: 36px; width: 100%; max-width: 520px; padding: 0 12px; border: 1px solid var(--color-rule, #d9d9d3); border-radius: 0; background: var(--color-raised, #ffffff); color: var(--color-ink, #17191e); font: 400 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; } .ds-field::placeholder { color: var(--color-dim, #5a5f69); } .ds-field:hover { border-color: var(--color-rule-strong, #b4b4ad); } .ds-field:focus-visible { outline: 2px solid var(--color-ink, #17191e); outline-offset: 2px; } .ds-field[aria-invalid=true] { border-color: var(--color-problem, #b42318); }"
+    },
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "top-bar",
+      "description": "56px bar: wordmark, search, secondary actions, one primary.",
+      "html": "<header class=\"ds-top\"><span class=\"ds-top-mark\">Ferrule</span><input class=\"ds-top-search\" type=\"search\" placeholder=\"Search skills\" aria-label=\"Search skills\"><nav class=\"ds-top-nav\" aria-label=\"Actions\"><button class=\"ds-top-btn\">Rescan</button><button class=\"ds-top-btn\">Settings</button><button class=\"ds-top-btn ds-top-primary\">Install skill</button></nav></header>",
+      "css": ".ds-top { display: flex; align-items: center; gap: 24px; height: 56px; padding: 0 32px; border-bottom: 1px solid var(--color-rule, #d9d9d3); background: var(--color-ground, #f5f5f2); color: var(--color-ink, #17191e); font: 400 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; } .ds-top-mark { font: 600 19px 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; letter-spacing: -0.01em; } .ds-top-search { height: 36px; flex: 1; max-width: 520px; min-width: 0; padding: 0 12px; border: 1px solid var(--color-rule, #d9d9d3); border-radius: 0; background: var(--color-raised, #ffffff); font: inherit; } .ds-top-search:hover { border-color: var(--color-rule-strong, #b4b4ad); } .ds-top-nav { margin-left: auto; display: flex; gap: 8px; } .ds-top-btn { height: 36px; padding: 0 14px; border: 1px solid var(--color-rule, #d9d9d3); border-radius: 0; background: var(--color-raised, #ffffff); color: var(--color-ink, #17191e); font: 500 14px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: border-color 150ms, background-color 150ms; } .ds-top-btn:hover { border-color: var(--color-ink, #17191e); } .ds-top-primary { background: var(--color-ink, #17191e); border-color: var(--color-ink, #17191e); color: var(--color-raised, #ffffff); } .ds-top-primary:hover { background: var(--color-ink-hover, #2c2f37); } .ds-top-btn:focus-visible, .ds-top-search:focus-visible { outline: 2px solid var(--color-ink, #17191e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Summary Filter",
+      "kind": "chip",
+      "refersTo": "display",
+      "description": "A count that filters: underlined text, heavier underline when pressed.",
+      "html": "<div class=\"ds-sum\"><span class=\"ds-sum-item\"><span class=\"ds-sum-n\">251</span>skills</span><button class=\"ds-sum-toggle ds-sum-problem\" aria-pressed=\"true\"><span class=\"ds-sum-n\">49</span>duplicate groups</button><button class=\"ds-sum-toggle\" aria-pressed=\"false\"><span class=\"ds-sum-n ds-sum-ink\">11</span>invisible</button></div>",
+      "css": ".ds-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 28px; padding: 20px 32px 12px; background: var(--color-ground, #f5f5f2); font: 400 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; color: var(--color-dim, #5a5f69); } .ds-sum-n { margin-right: 6px; font: 600 30px/1 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--color-ink, #17191e); } .ds-sum-toggle { background: none; border: 0; padding: 0; font: inherit; color: var(--color-dim, #5a5f69); cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--color-rule-strong, #b4b4ad); text-underline-offset: 7px; } .ds-sum-toggle:hover { text-decoration-color: currentColor; } .ds-sum-toggle[aria-pressed=true] { text-decoration-thickness: 2px; text-decoration-color: currentColor; } .ds-sum-problem, .ds-sum-problem .ds-sum-n { color: var(--color-problem, #b42318); } .ds-sum-toggle:focus-visible { outline: 2px solid var(--color-ink, #17191e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Column Head",
+      "kind": "custom",
+      "refersTo": "column-head-pressed",
+      "description": "Harness filter: 44px symbol tile, name and count. Pressed is white with an ink outline; a missing harness shows bare dim letters.",
+      "html": "<div class=\"ds-head\"><button class=\"ds-col\" aria-pressed=\"false\"><span class=\"ds-tile ds-cc\">Cc</span><span class=\"ds-col-name\">Claude Code</span><span class=\"ds-col-n\">150</span></button><button class=\"ds-col\" aria-pressed=\"true\"><span class=\"ds-tile ds-oc\">Oc</span><span class=\"ds-col-name\">OpenCode</span><span class=\"ds-col-n\">63</span></button><button class=\"ds-col\" aria-pressed=\"false\"><span class=\"ds-tile ds-missing\">Pa</span><span class=\"ds-col-name\">Paseo</span><span class=\"ds-col-n ds-dim\">No folder</span></button></div>",
+      "css": ".ds-head { display: flex; align-items: flex-end; padding: 0 32px; background: var(--color-ground, #f5f5f2); border-bottom: 2px solid var(--color-ink, #17191e); } .ds-col { width: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 2px 10px; border: 0; background: transparent; color: var(--color-ink, #17191e); font: 400 11px/1.25 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; } .ds-col:hover { background: var(--color-raised, #ffffff); } .ds-col[aria-pressed=true] { background: var(--color-raised, #ffffff); outline: 1px solid var(--color-ink, #17191e); outline-offset: -1px; } .ds-col:focus-visible { outline: 2px solid var(--color-ink, #17191e); outline-offset: 2px; } .ds-tile { display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; font: 600 24px/1 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; } .ds-cc { background: var(--color-el-cc, #c2441e); color: #fff; } .ds-oc { background: var(--color-el-oc, #187a5a); color: #fff; } .ds-missing { color: var(--color-dim, #5a5f69); } .ds-col-name { color: var(--color-dim, #5a5f69); text-align: center; text-wrap: balance; } .ds-col[aria-pressed=true] .ds-col-name { color: var(--color-ink, #17191e); font-weight: 600; } .ds-col-n { font-variant-numeric: tabular-nums; } .ds-dim { color: var(--color-dim, #5a5f69); }"
+    },
+    {
+      "name": "Chart Cells",
+      "kind": "custom",
+      "refersTo": "chart-cell-on",
+      "description": "The signature mark vocabulary: linked, copy (white corner square), own folder (base bar), off (hollow), old folder (struck), unavailable (blank).",
+      "html": "<div class=\"ds-cells\"><button class=\"ds-cell ds-fill\" aria-pressed=\"true\" aria-label=\"Linked\">Cx</button><button class=\"ds-cell ds-fill ds-copy\" aria-pressed=\"true\" aria-label=\"Copy\">Cx</button><button class=\"ds-cell ds-fill ds-home\" aria-pressed=\"true\" aria-disabled=\"true\" aria-label=\"Own folder\">Cx</button><button class=\"ds-cell ds-off\" aria-pressed=\"false\" aria-label=\"Off\">Cx</button><button class=\"ds-cell ds-legacy\" aria-pressed=\"false\" aria-label=\"Old folder\">Cx</button><span class=\"ds-cell\" aria-hidden=\"true\"></span><button class=\"ds-cell ds-pa\" aria-pressed=\"true\" aria-label=\"Linked in Paseo\">Pa</button></div>",
+      "css": ".ds-cells { display: flex; gap: 32px; padding: 12px 32px; background: var(--color-ground, #f5f5f2); } .ds-cell { position: relative; display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; border: 0; border-radius: 0; padding: 0; background: transparent; font: 600 14px 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif; cursor: pointer; } .ds-cell:focus-visible { outline: 2px solid var(--color-ink, #17191e); outline-offset: 2px; } .ds-fill { background: var(--color-el-cx, #2f6fd0); color: var(--color-raised, #ffffff); } .ds-fill:hover { opacity: 0.85; } .ds-copy::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; background: var(--color-raised, #ffffff); } .ds-home { cursor: default; } .ds-home:hover { opacity: 1; } .ds-home::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 5px; height: 2px; background: currentColor; } .ds-off { border: 1px solid var(--color-rule, #d9d9d3); color: var(--color-dim, #5a5f69); } .ds-off:hover { border-color: var(--color-ink, #17191e); color: var(--color-ink, #17191e); } .ds-legacy { color: var(--color-dim, #5a5f69); text-decoration: line-through; } .ds-legacy:hover { border: 1px solid var(--color-ink, #17191e); color: var(--color-ink, #17191e); } .ds-pa { background: var(--color-el-pa, #e0a82e); color: var(--color-ink, #17191e); }"
+    },
+    {
+      "name": "Problem Strip",
+      "kind": "card",
+      "refersTo": "problem-strip",
+      "description": "A full-width tinted band for errors, with an optional compact Dismiss.",
+      "html": "<div class=\"ds-problem\" role=\"alert\"><div><p class=\"ds-problem-title\">Could not change that</p><p class=\"ds-problem-body\">agent-reach in Codex: access denied.</p></div><button class=\"ds-problem-btn\">Dismiss</button></div>",
+      "css": ".ds-problem { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 12px 32px; background: var(--color-problem-soft, #fbecea); font: 400 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; } .ds-problem-title { margin: 0; font-weight: 600; color: var(--color-problem, #b42318); } .ds-problem-body { margin: 2px 0 0; color: var(--color-ink, #17191e); } .ds-problem-btn { height: 32px; padding: 0 14px; border: 1px solid var(--color-rule, #d9d9d3); border-radius: 0; background: var(--color-raised, #ffffff); color: var(--color-ink, #17191e); font: 500 14px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; } .ds-problem-btn:hover { border-color: var(--color-ink, #17191e); } .ds-problem-btn:focus-visible { outline: 2px solid var(--color-ink, #17191e); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Table of Skills",
+    "overview": "The library is a wall chart of elements. Each harness is an element with a two-letter symbol and a family colour, and every skill is a row that reads across one fixed column per harness. A skill's state in a harness is a mark in a fixed cell: filled, filled with a notch, filled with a base bar, hollow, struck, or blank. The eye scans names down the left and presence across the right, and the whole library stays legible at 250 rows.\n\nThe material is chart paper. A warm off-white ground, white for anything raised or selected, one-pixel rules, near-black ink and a single dim grey carry everything that is not a harness. Colour belongs to the harnesses and to problems; nothing else is tinted. There are no corners, no shadows and no boxes around groups. Sections are separated by a rule above them, and status is coloured text.\n\nThe system refuses the dark developer dashboard: near-black canvas, neon accent, tracked monospace capitals, metric cards and boxed panels. Monospace appears only where the content is literally a path or folder name.",
+    "keyCharacteristics": [
+      "Chart paper ground, white raised surfaces, one-pixel rules, three neutral text values.",
+      "One family colour per harness, used for its symbol tile and its filled cells.",
+      "Square everything: zero radius on every control, tile and cell.",
+      "Flat: depth comes from white against the ground and from a heavy ink rule. There are no shadows.",
+      "Status is a coloured word, and every colour mark also has a shape or a word.",
+      "Segoe UI Variable throughout, with the Display optical size for symbols, numbers and headings."
+    ],
+    "rules": [
+      { "name": "The Element Rule", "body": "A family colour appears only in its own harness column, as its head tile and its filled cells, and in the sample marks of the chart key. It never marks a button, a heading or a status word, so a block of colour always means \"this skill is in this harness\".", "section": "colors" },
+      { "name": "The Paseo Rule", "body": "Paseo Yellow fails contrast as text on the ground, so it is only ever a fill with ink text on it. Every head symbol keeps a filled tile for the same reason.", "section": "colors" },
+      { "name": "The Shape Too Rule", "body": "No state is colour alone. On, copy, own folder, off and old folder differ in fill, notch, base bar, outline and strike, and flags are words.", "section": "colors" },
+      { "name": "The Sentence Case Rule", "body": "Every label, flag, button and heading is sentence case with normal tracking. The only letter-spacing in the system is the wordmark's slight negative tracking.", "section": "typography" },
+      { "name": "The Counts Line Up Rule", "body": "Every number that can change (counts, scan time, progress) uses tabular numerals.", "section": "typography" },
+      { "name": "The Paper Rule", "body": "Raising something means turning it white. Hover, an open row and a pressed column all use Raised White on Chart Paper, never a shadow or a coloured tint. Text selection is a light ink tint.", "section": "elevation" },
+      { "name": "The No Box Rule", "body": "Nothing sits in a box inside another box. Sections get a rule above, lists get rules between rows, problems get a tinted full-width strip.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do keep every corner at 0px and every rule at one pixel, with the single 2px ink rule under the column head.",
+      "Do give each harness one fixed column (72px, 64px below 960px) and keep its colour inside that column.",
+      "Do pair every colour state with a shape or a word, following the cell vocabulary of fill, notch, base bar, outline and strike.",
+      "Do put ink text on Paseo Yellow and white text on every other family fill.",
+      "Do raise things by turning them white on the paper ground.",
+      "Do write status as 12px semibold coloured words.",
+      "Do use mono only for paths and folder names.",
+      "Do keep a 32px side gutter on every full-width band."
+    ],
+    "donts": [
+      "Don't add shadows, rounded corners or gradients.",
+      "Don't box groups or nest boxes; use a rule above or between instead.",
+      "Don't use a family colour on buttons, headings, status words or focus.",
+      "Don't draw a coloured inset or side bar to mark a row; the changed marker is the word Changed.",
+      "Don't use tracked capitals, monospace labels, glow or a dark canvas.",
+      "Don't put Paseo Yellow on the ground as text.",
+      "Don't add a second primary button to a screen."
+    ]
+  }
+}
