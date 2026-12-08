@@ -93,3 +93,7 @@ The Rust tests build fake harness folders in temporary directories, so they neve
 - 0.3 Auto: auto-trigger for Claude Code and OpenCode, description sharpening for the rest. Done.
 - 1.0 Ship: GitHub Releases for Windows, macOS and Linux, an npm package, an updater, and the hook bundled into the installer.
 - 1.1 Trust: a security scan before install, and quality signals for skills found online.
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).
