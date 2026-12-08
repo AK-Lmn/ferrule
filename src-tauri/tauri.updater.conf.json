@@ -5,7 +5,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY2MjMzOUI4MURDM0E3OUEKUldTYXA4TWR1RGtqWmpxMUhyZGJhMkphSUtNTVZocDU0MHlLK0tGQ1ZXRDRFRjNnT3llOHhacHYK",
       "endpoints": ["https://github.com/AK-Lmn/ferrule/releases/latest/download/latest.json"],
       "windows": {
         "installMode": "passive"
