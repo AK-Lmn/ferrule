@@ -78,3 +78,29 @@ describe("publishing", () => {
     expect(up).toBeDefined();
   });
 });
+
+describe("updater signing", () => {
+  const buildStep = steps[at(/pnpm build:app/)];
+  const collect = steps[at(/SHA256SUMS/)];
+
+  it("hands the signing key and its password to the build from repository secrets", () => {
+    expect(buildStep.env.TAURI_SIGNING_PRIVATE_KEY).toBe("${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}");
+    expect(buildStep.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD).toBe("${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}");
+  });
+  it("adds the updater config only when there is a key to sign with", () => {
+    expect(buildStep.run).toMatch(/--config src-tauri\/tauri\.updater\.conf\.json/);
+    expect(buildStep.run).toMatch(/\$env:TAURI_SIGNING_PRIVATE_KEY/);
+  });
+  it("stops when the key and the public key in the overlay disagree", () => {
+    expect(buildStep.run).toMatch(/pubkey/);
+    expect(buildStep.run).toMatch(/throw/);
+  });
+  it("warns, and still builds, when no signing key is set up", () => {
+    expect(buildStep.run).toMatch(/::warning::/);
+  });
+  it("collects the signature and writes latest.json from it", () => {
+    expect(collect.run).toMatch(/setup\.exe\.sig/);
+    expect(collect.run).toMatch(/scripts\/updater-manifest\.mjs/);
+    expect(collect.run).toMatch(/latest\.json/);
+  });
+});

@@ -59,7 +59,24 @@ jobs:
         run: cargo test --lib
 
       - name: Build installer
-        run: pnpm build:app --bundles nsis
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          # The updater config signs the installer and turns the in-app updater on. It needs both the private key
+          # (a repository secret) and the matching public key in src-tauri/tauri.updater.conf.json.
+          $pub = node -p "require('./src-tauri/tauri.updater.conf.json').plugins.updater.pubkey"
+          $hasKey = [bool]$env:TAURI_SIGNING_PRIVATE_KEY
+          $hasPub = -not [string]::IsNullOrWhiteSpace($pub)
+          if ($hasKey -and $hasPub) {
+            pnpm build:app --bundles nsis --config src-tauri/tauri.updater.conf.json
+          } elseif ($hasKey -or $hasPub) {
+            throw 'The updater needs both the TAURI_SIGNING_PRIVATE_KEY secret and the pubkey in src-tauri/tauri.updater.conf.json. Only one of them is set.'
+          } else {
+            Write-Output '::warning::No updater signing key is set up, so this installer cannot update itself and no latest.json is made.'
+            pnpm build:app --bundles nsis
+          }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Collect installer and checksum
         run: |
@@ -71,6 +88,14 @@ jobs:
           $lines = Get-ChildItem $out -Filter '*.exe' | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
           [IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS.txt'), (($lines -join "`n") + "`n"))
           Get-Content (Join-Path $out 'SHA256SUMS.txt')
+          # A signed build leaves Ferrule_<version>_x64-setup.exe.sig next to the installer. The updater reads it via latest.json.
+          $sig = Get-ChildItem -Recurse src-tauri/target/release/bundle/nsis -Filter '*-setup.exe.sig'
+          if ($sig) {
+            Copy-Item $sig.FullName $out
+            $version = node -p "require('./package.json').version"
+            node scripts/updater-manifest.mjs $version $sig.FullName (Join-Path $out 'latest.json')
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
 
       - uses: actions/upload-artifact@v7
         with:

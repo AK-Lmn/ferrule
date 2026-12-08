@@ -92,6 +92,8 @@ The installer is not code signed, because there is no certificate yet. Windows S
 Get-FileHash .\Ferrule_1.0.0_x64-setup.exe -Algorithm SHA256
 ```
 
+Ferrule checks for updates when it starts, and you can check by hand in Settings. An update is a newer installer, signed with the project's updater key and checked against the public key inside the app before it runs. Only published releases are offered. A build without the updater key, such as one you make yourself, says it cannot update itself. To turn signing on for releases, generate a key pair with `pnpm tauri signer generate -w ~/.tauri/ferrule.key`, store the private key and its password as the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository secrets, and put the public key in `src-tauri/tauri.updater.conf.json`. The release workflow then also uploads a `.sig` file and `latest.json`.
+
 Publishing the draft release also publishes the `ferrule` npm package for the same version, from `npm/`. The package holds no app. `npx ferrule install` downloads the installer from that release, checks it against `SHA256SUMS.txt` and runs it, and `npx ferrule` starts the installed app. The publish job uses npm trusted publishing, so no npm token is stored in the repository, and it stops if the release is missing the installer or the checksum file. npm only lets a trusted publisher be added to a package that already exists, so the first version has to be published by hand. After that, add the trusted publisher on npmjs.com with the workflow file `npm-publish.yml` and tick `npm publish` as an allowed action. The job skips any version that is already on npm. Running it by hand from the Actions tab does a dry run.
 
 ## Tests
