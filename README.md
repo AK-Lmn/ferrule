@@ -1,7 +1,95 @@
-# Ferrule — handoff pack
+# Ferrule
 
-Plan and design docs for a Tauri desktop app that manages AI agent skills across harnesses. Docs only, no code in here yet.
+Ferrule is a Windows desktop app that lists every AI agent skill on your PC in one window and manages them across Claude Code, Codex, OpenCode, Antigravity and Paseo.
 
-Start here: read `docs/PLAN.md` first. It runs the build through the 8-step senior planning method. `docs/SDD.md` and `docs/TDD.md` have the detail. `research/competitor-teardown.md` is the gap analysis on the existing 8k-star skills-manager. `references/` has its screenshots. `docs/planning-method.md` is the 8-step method itself.
+Each harness keeps skills in its own folder. Install a skill from a GitHub link a few times and you end up with the same folder copied into three places, with no way to tell which copy is current. Ferrule keeps one shared copy, links it into the harnesses you pick, and tells you when a link or copy has gone wrong.
 
-Status (2026-12-08): the 5 spikes in step 6 of `PLAN.md` are done and folded into the docs; raw evidence is in `spikes/RESULTS.md`. Next: v0.1 (scan, library, duplicates).
+It is built with Tauri 2, React and Rust. The release executable is about 7 MB, and everything runs locally with no account and no telemetry.
+
+## What it does
+
+- Scans every harness's skills folder and shows one library. Links are followed, so a skill linked into several harnesses appears once.
+- Flags duplicates by name or by the hash of `SKILL.md`.
+- Turns a skill on or off per harness. Turning it off removes the link and leaves the shared copy alone.
+- Installs a skill from a GitHub link, a local folder, or a `.zip` or `.skill` archive. Files next to `SKILL.md` come along. The skill is checked for a `SKILL.md` before the install is reported as done.
+- Chooses a link type per harness (junction, symlink or real copy) and converts between them. Antigravity ignores junctions, so it gets real copies by default.
+- Checks every deployment Ferrule made against what is on disk, and repairs missing, broken, moved or stale ones. Repairs that overwrite files ask first.
+- Loads the right skill without a slash command. See the next section.
+
+## Auto-trigger
+
+Harnesses differ in what they let an outside program do, so Ferrule treats them differently and says so on the Auto screen.
+
+| Harness | Skills folder | What Ferrule can do |
+| --- | --- | --- |
+| Claude Code | `~/.claude/skills` | Adds one `UserPromptSubmit` hook to `~/.claude/settings.json`. A strong match loads the skill's text; a weaker one is only suggested. |
+| OpenCode | `~/.config/opencode/skills` | Adds a small plugin to `~/.config/opencode/plugins/ferrule/`. It needs OpenCode 2. |
+| Codex | `~/.codex/skills` and `~/.agents/skills` | No hook is available. Ferrule can add your keywords to a skill's description so Codex's own matching has more to work with. |
+| Antigravity | `~/.gemini/config/skills` | Same as Codex. |
+| Paseo | `.agents/skills` inside each project | Same as Codex. Paseo has no global folder, so it uses the shared `~/.agents/skills`. |
+
+Matching is done by one small program, `ferrule-hook.exe`, so Claude Code and OpenCode behave the same way. You can write keywords, regular expressions and file patterns for each skill, mute a skill, and try a prompt on the Auto screen to see what would load. The hook never changes your prompt text, and if anything goes wrong it prints nothing and exits, so it cannot block a prompt.
+
+Description sharpening edits a `SKILL.md` file, so it shows you the change first, saves a backup before writing, and can put the old description back. It uses only the keywords you wrote yourself.
+
+## What Ferrule writes
+
+Nothing happens until you ask for it. Scanning and previewing only read files. When you do ask, these are the places it writes:
+
+- Skill folders: the links or copies you create by turning a skill on, converting it or installing it.
+- `%APPDATA%\Ferrule`: settings, the record of deployments, trigger rules, sharpening records and backups.
+- `~/.claude/settings.json`: one hook entry, with a `.ferrule-backup` made first. Your other hooks are not touched.
+- `~/.config/opencode/plugins/ferrule/`: the plugin files, only when you switch OpenCode on.
+- The `description` line of a `SKILL.md`, only when you apply a sharpening.
+
+The only network use is fetching a skill when you install from a GitHub link.
+
+## Status
+
+Ferrule is at version 0.3 and has no release yet. It has only been run on Windows 11. The first three milestones are done: seeing your skills, managing them, and auto-trigger. Installers, an npm package and macOS and Linux builds come next.
+
+You can build it from source today.
+
+## Build and run
+
+You need Node.js, pnpm, a Rust toolchain, and the Visual Studio 2022 Build Tools with the C++ workload.
+
+```powershell
+pnpm install
+pnpm tauri dev
+```
+
+To build the executables:
+
+```powershell
+pnpm tauri build --no-bundle
+```
+
+This produces `ferrule.exe` and `ferrule-hook.exe` in `src-tauri/target/release`. Keep them in the same folder: the Auto screen refuses to switch anything on if it cannot find the hook next to the app. A cold release build takes several minutes.
+
+## Tests
+
+```powershell
+pnpm test
+npx tsc --noEmit
+cd src-tauri
+cargo test --lib
+```
+
+The Rust tests build fake harness folders in temporary directories, so they never touch your real skills. For a full run of the app, start the release exe with `USERPROFILE`, `APPDATA` and `LOCALAPPDATA` pointed at a throwaway folder. Ferrule reads all three, so it works entirely inside that folder.
+
+## Design docs
+
+- [`docs/PLAN.md`](docs/PLAN.md): the plan, step by step, and the spikes that settled the open questions.
+- [`docs/SDD.md`](docs/SDD.md): what the app must do.
+- [`docs/TDD.md`](docs/TDD.md): how it is built, with notes on each milestone.
+- [`spikes/RESULTS.md`](spikes/RESULTS.md): the raw results of the five spikes.
+- [`research/competitor-teardown.md`](research/competitor-teardown.md): how Ferrule differs from existing skill managers.
+
+## Roadmap
+
+- 0.1 See: scan, library and duplicates. Done.
+- 0.2 Manage: install, per-harness toggles, link modes, drift detection. Done.
+- 0.3 Auto: auto-trigger for Claude Code and OpenCode, description sharpening for the rest. Done.
+- 1.0 Ship: GitHub Releases for Windows, macOS and Linux, an npm package, an updater, and the hook bundled into the installer.
+- 1.1 Trust: a security scan before install, and quality signals for skills found online.

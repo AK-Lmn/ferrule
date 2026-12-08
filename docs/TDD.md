@@ -119,7 +119,7 @@ The frontend calls these with `invoke()`. All filesystem work happens here, neve
 3. Walk each dir one level deep. Every subdirectory containing a `SKILL.md` is a skill.
 4. Parse `SKILL.md` frontmatter for `name` and `description`. If frontmatter is missing, fall back to the folder name and the first non-heading line.
 5. Hash `SKILL.md` with sha256 for dedupe.
-6. Record whether the entry is a real folder, a symlink, or a junction, and where it points. This is how the app knows a skill is already linked to the shared folder. Follow links when walking: on Kim's PC `~/.agents/skills` and dozens of entries in the Claude and OpenCode folders are junctions into a plugin store and into `OneDrive\Documents\GitHub\memory\skills`. A link into an existing store is adopted, not reported as a duplicate.
+6. Record whether the entry is a real folder, a symlink, or a junction, and where it points. This is how the app knows a skill is already linked to the shared folder. Follow links when walking: on the author's PC `~/.agents/skills` and dozens of entries in the Claude and OpenCode folders are junctions into a plugin store and into `OneDrive\Documents\GitHub\memory\skills`. A link into an existing store is adopted, not reported as a duplicate.
 7. Also walk each harness's `legacySkillsDirs` and mark what is found there as legacy and invisible (11 skills sit in the old Antigravity folder today).
 8. Merge across harnesses into one skill list, grouped by dedupe key (section 7).
 
