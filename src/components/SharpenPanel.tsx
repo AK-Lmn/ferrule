@@ -88,7 +88,7 @@ export function SharpenPanel({ triggers }: Props) {
   return (
     <section className={section}>
       <h2 className={heading}>Sharpen descriptions</h2>
-      <p className="mt-1 text-dim">
+      <p className="mt-1 max-w-[72ch] text-dim">
         Codex, Antigravity and Paseo (which reads the shared .agents folder) have no prompt hook Ferrule can use. They pick a skill by matching your prompt against its description. This adds the
         keywords you saved for a skill to the end of its description. You see the change first, a backup is saved before anything is written, and Undo puts the old description back.
       </p>
@@ -98,7 +98,7 @@ export function SharpenPanel({ triggers }: Props) {
         </p>
       )}
       {message && (
-        <p role="status" className="mt-3 break-words font-medium">
+        <p role="status" className="mt-3 break-words font-medium motion-safe:animate-enter">
           {message}
         </p>
       )}
@@ -111,12 +111,15 @@ export function SharpenPanel({ triggers }: Props) {
             const isOpen = open === item.id;
             const shared = sharedNote(item);
             return (
-              <li key={item.id} className={`border-b border-rule ${isOpen ? "bg-raised" : ""}`}>
+              <li key={item.id} className={`border-b border-rule transition-colors last:border-b-0 duration-150 ${isOpen ? "bg-raised" : "hover:bg-raised/60"}`}>
                 <div className="flex min-h-12 items-center justify-between gap-4 px-3 py-1.5">
                   <div className="flex min-w-0 items-baseline gap-3">
-                    <span className="truncate font-semibold">{item.name}</span>
-                    <span className={`${statusText} shrink-0 ${toneText[status.tone]}`}>{status.label}</span>
-                    <span className="truncate text-dim">{item.matchedBy.join(", ")}</span>
+                    <span className="truncate font-medium">{item.name}</span>
+                    <span className={`inline-flex shrink-0 items-center gap-1.5 self-center ${statusText} ${toneText[status.tone]}`}>
+                      <span aria-hidden className="size-1.5 bg-current" />
+                      {status.label}
+                    </span>
+                    <span className="truncate text-[12px] text-dim">{item.matchedBy.join(", ")}</span>
                   </div>
                   {!isOpen && (
                     <div className="flex shrink-0 gap-2">
@@ -138,7 +141,7 @@ export function SharpenPanel({ triggers }: Props) {
                   )}
                 </div>
                 {isOpen && (
-                  <div className="space-y-4 px-3 pb-4">
+                  <div className="space-y-4 px-3 pb-4 motion-safe:animate-enter">
                     {!preview && <p className="text-dim">Reading the skill…</p>}
                     {preview && (
                       <>

@@ -54,6 +54,21 @@ export function isDirty(draft: Draft, view: SettingsView): boolean {
   );
 }
 
+/** `shared` and the harness ids whose saved value would change, using the same rules as isDirty. */
+export function changedKeys(draft: Draft, view: SettingsView): Set<string> {
+  const next = buildSettings(draft, view);
+  const saved = buildSettings(toDraft(view), view);
+  const out = new Set<string>();
+  if (norm(next.sharedDir) !== norm(saved.sharedDir)) out.add("shared");
+  for (const h of view.harnesses) {
+    const a = next.harnessOverrides[h.id];
+    const b = saved.harnessOverrides[h.id];
+    const dirChanged = a === undefined || b === undefined ? a !== b : norm(a) !== norm(b);
+    if (dirChanged || next.linkModeOverrides[h.id] !== saved.linkModeOverrides[h.id]) out.add(h.id);
+  }
+  return out;
+}
+
 /** Problems keyed by `shared` or a harness id. An empty object means the draft can be saved. */
 export function validateDraft(draft: Draft, view: SettingsView): Record<string, string> {
   const errors: Record<string, string> = {};

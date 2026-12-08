@@ -18,7 +18,7 @@ export function DriftPanel({ items, busyDest, onRepair, onForget }: Props) {
 
   return (
     <section aria-labelledby="drift-heading" className="bg-problem-soft px-8 pb-2 pt-4">
-      <h2 id="drift-heading" className="font-semibold text-problem">
+      <h2 id="drift-heading" className="font-medium text-problem">
         {summarizeDrift(items)}
       </h2>
       <ul className="mt-2">
@@ -30,9 +30,9 @@ export function DriftPanel({ items, busyDest, onRepair, onForget }: Props) {
             <li key={item.dest} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 border-t border-problem/20 py-3">
               <div className="min-w-0">
                 <p className="flex flex-wrap items-baseline gap-x-3">
-                  <span className="font-semibold">{item.skillName}</span>
+                  <span className="font-medium">{item.skillName}</span>
                   <span className="text-dim">in {item.harnessName}</span>
-                  <span className="text-[12px] font-semibold text-problem">{driftLabel(item.kind)}</span>
+                  <span className="text-[12px] font-medium text-problem">{driftLabel(item.kind)}</span>
                 </p>
                 <p className="mt-0.5 text-dim">{item.detail}</p>
               </div>

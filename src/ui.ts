@@ -11,10 +11,10 @@ export const toneText: Record<Tone, string> = {
   native: "text-dim",
 };
 
-export const status = "text-[12px] font-semibold";
+export const status = "text-[12px] font-medium";
 
 const base =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-2 border px-3.5 font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-9 shrink-0 items-center justify-center gap-2 border px-3.5 font-medium transition-[background-color,border-color,color,opacity,scale] duration-150 active:scale-98 disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100";
 
 /** Secondary action: white on the chart paper, one-pixel rule. */
 export const btn = `${base} border-rule bg-raised text-ink hover:border-ink active:bg-ground`;
@@ -38,12 +38,12 @@ export const area =
 
 export const select = `${field} pr-8`;
 
-export const label = "block font-semibold text-ink";
+export const label = "block font-medium text-ink";
 
 /** A page section: a one-pixel rule above, no box around. */
 export const section = "border-t border-rule py-6 first:border-t-0 first:pt-0";
 
-export const heading = "font-display text-[17px] font-semibold text-ink";
+export const heading = "font-display text-[17px] font-medium text-ink";
 
 /** A page of settings-like content, centred under the top bar. */
-export const page = "mx-auto w-full max-w-[880px] px-8 py-8";
+export const page = "mx-auto w-full max-w-[960px] px-8 py-8";

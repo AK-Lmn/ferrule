@@ -4,21 +4,34 @@ import { DriftPanel } from "./components/DriftPanel";
 import { InstallPanel } from "./components/InstallPanel";
 import { Problem } from "./components/Notice";
 import { SettingsPanel } from "./components/SettingsPanel";
-import { ChartKey, SkillChart } from "./components/SkillChart";
+import { CountUp } from "./components/CountUp";
+import { SkillChart } from "./components/SkillChart";
+import { Spread } from "./components/Spread";
 import { UpdateNotice } from "./components/Update";
 import { activeFilters, filterSkills, libraryStats, type FilterKey } from "./lib/library";
 import { checkDrift, forgetDeployment, repairDrift } from "./lib/drift";
 import { convertSkill, disableSkill, enableSkill, errorText } from "./lib/manage";
 import { scanHarnesses } from "./lib/scan";
 import type { DriftItem, HarnessInfo, LinkMode, ScanResult, Skill } from "./lib/types";
-import { btn, btnPrimary, page } from "./ui";
+import { btn, btnDanger, btnPrimary, page } from "./ui";
 
 type Screen = "library" | "settings" | "install" | "auto";
 const screenTitle: Record<Screen, string> = { library: "", settings: "Settings", install: "Install a skill", auto: "Auto-trigger" };
 
-const bigNumber = "mr-1.5 font-display text-[30px] font-semibold leading-none tabular-nums";
-const filterToggle =
-  "underline decoration-1 decoration-rule-strong underline-offset-[7px] hover:decoration-current aria-pressed:decoration-2 aria-pressed:decoration-current disabled:no-underline";
+// A summary figure: the number over its label. The figures sit in one strip split by hairlines.
+const stat = "flex flex-col items-start gap-1.5 px-5 py-2 text-left first:pl-0";
+const statNumber = "font-display text-[30px] font-semibold leading-none tabular-nums";
+// Figures that filter the chart behave like the column heads: a raised box on hover, an ink outline when on.
+const statToggle = `${stat} transition-colors duration-150 hover:bg-raised aria-pressed:bg-raised aria-pressed:outline aria-pressed:outline-1 aria-pressed:-outline-offset-1 aria-pressed:outline-ink disabled:pointer-events-none`;
+const statHint = "underline decoration-dotted decoration-rule-strong underline-offset-4";
+
+function BackArrow() {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="size-4">
+      <path d="M13 8H3m4-4L3 8l4 4" />
+    </svg>
+  );
+}
 
 export default function App() {
   // The last good scan stays on screen while a rescan or a toggle runs, so the list never blanks.
@@ -36,6 +49,9 @@ export default function App() {
   const [onlyInvisible, setOnlyInvisible] = useState(false);
   // Rows changed in this session keep a marker until the user rescans.
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+  // What stops the header's Back: unsaved settings need a second click, a running install blocks it.
+  const [leaveBlock, setLeaveBlock] = useState<"dirty" | "busy" | undefined>();
+  const [leaveArmed, setLeaveArmed] = useState(false);
 
   const rescan = useCallback(async () => {
     setScanning(true);
@@ -105,6 +121,36 @@ export default function App() {
     [rescan],
   );
 
+  const open = useCallback((next: Screen) => {
+    setScreen(next);
+    setLeaveBlock(undefined);
+    setLeaveArmed(false);
+  }, []);
+
+  const leave = useCallback(() => {
+    if (leaveBlock === "busy") return;
+    if (leaveBlock === "dirty" && !leaveArmed) return setLeaveArmed(true);
+    open("library");
+  }, [leaveBlock, leaveArmed, open]);
+
+  const onDirtyChange = useCallback((dirty: boolean) => {
+    setLeaveBlock(dirty ? "dirty" : undefined);
+    setLeaveArmed(false);
+  }, []);
+  const onBusyChange = useCallback((busy: boolean) => setLeaveBlock(busy ? "busy" : undefined), []);
+
+  // Esc goes back from a sub-screen, unless the user is typing in a field.
+  useEffect(() => {
+    if (screen === "library") return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== "Escape" || e.defaultPrevented || t?.closest("input, textarea, select")) return;
+      leave();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen, leave]);
+
   const duplicateIds = useMemo(() => new Set(scan?.duplicates.flatMap((g) => g.skillIds) ?? []), [scan]);
   const visible = useMemo(
     () => (scan ? filterSkills(scan.skills, { query, harnessId, onlyDuplicates, onlyInvisible, duplicateIds }) : []),
@@ -127,7 +173,19 @@ export default function App() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center gap-6 border-b border-rule px-8">
-        <h1 className="shrink-0 font-display text-[19px] font-semibold tracking-[-0.01em]">
+        {!library && (
+          <button
+            type="button"
+            onClick={leave}
+            disabled={leaveBlock === "busy"}
+            title={leaveArmed ? "Leave without saving" : "Back to the library (Esc)"}
+            className={`${leaveArmed ? btnDanger : btn} -ml-2 motion-safe:animate-fade`}
+          >
+            <BackArrow />
+            {leaveArmed ? "Discard changes" : "Back"}
+          </button>
+        )}
+        <h1 className="shrink-0 font-display text-[17px] font-medium">
           Ferrule
           {!library && <span className="font-normal text-dim"> / {screenTitle[screen]}</span>}
         </h1>
@@ -153,13 +211,13 @@ export default function App() {
               >
                 {scanning ? "Scanning" : "Rescan"}
               </button>
-              <button type="button" onClick={() => setScreen("auto")} disabled={!scan || working} className={btn}>
+              <button type="button" onClick={() => open("auto")} disabled={!scan || working} className={btn}>
                 Auto
               </button>
-              <button type="button" onClick={() => setScreen("settings")} disabled={working} className={btn}>
+              <button type="button" onClick={() => open("settings")} disabled={working} className={btn}>
                 Settings
               </button>
-              <button type="button" onClick={() => setScreen("install")} disabled={!scan || working} className={btnPrimary}>
+              <button type="button" onClick={() => open("install")} disabled={!scan || working} className={btnPrimary}>
                 Install skill
               </button>
             </nav>
@@ -169,18 +227,18 @@ export default function App() {
 
       {!library && (
         <main className="min-h-0 flex-1 overflow-y-auto">
-          <div className={page}>
-            {screen === "settings" && <SettingsPanel onClose={() => setScreen("library")} onSaved={() => void rescan()} />}
-            {screen === "auto" && scan && <AutoPanel skills={scan.skills} onClose={() => setScreen("library")} />}
+          <div key={screen} className={`${page} motion-safe:animate-enter`}>
+            {screen === "settings" && <SettingsPanel onDirtyChange={onDirtyChange} onSaved={() => void rescan()} />}
+            {screen === "auto" && scan && <AutoPanel skills={scan.skills} />}
             {screen === "install" && scan && (
-              <InstallPanel harnesses={scan.harnesses} onClose={() => setScreen("library")} onInstalled={() => void rescan()} />
+              <InstallPanel harnesses={scan.harnesses} onBusyChange={onBusyChange} onInstalled={() => void rescan()} />
             )}
           </div>
         </main>
       )}
 
       {library && (
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        <main className="min-h-0 flex-1 overflow-y-auto motion-safe:animate-fade">
           <UpdateNotice />
           {scanError && (
             <Problem title="Scan failed" className="px-8">
@@ -197,39 +255,52 @@ export default function App() {
 
           {scan && stats && (
             <>
-              <section aria-label="Library summary" className="flex flex-wrap items-baseline gap-x-7 gap-y-2 px-8 pb-3 pt-5">
-                <span className="text-dim">
-                  <span className={`${bigNumber} text-ink`}>{stats.skills}</span>skills
-                </span>
-                <span className="text-dim">
-                  <span className={`${bigNumber} text-ink`}>{stats.harnesses}</span>harnesses found
-                </span>
+              <section aria-label="Library summary" className="px-8 pb-5 pt-5">
+                <div className="flex flex-wrap items-stretch divide-x divide-rule">
+                <p className={stat}>
+                  <span className={statNumber}>
+                    <CountUp value={stats.skills} />
+                  </span>
+                  <span className="text-dim">skills</span>
+                </p>
+                <p className={stat}>
+                  <span className={statNumber}>
+                    <CountUp value={stats.harnesses} />
+                  </span>
+                  <span className="text-dim">harnesses found</span>
+                </p>
                 <button
                   type="button"
                   aria-pressed={onlyDuplicates}
                   disabled={stats.duplicateGroups === 0}
                   onClick={() => setOnlyDuplicates((v) => !v)}
-                  title="Show only skills that have a duplicate"
-                  className={`${filterToggle} text-problem`}
+                  title={onlyDuplicates ? "Show every skill" : "Show only skills that have a duplicate"}
+                  className={statToggle}
                 >
-                  <span className={bigNumber}>{stats.duplicateGroups}</span>duplicate groups
+                  <span className={`${statNumber} ${stats.duplicateGroups > 0 ? "text-problem" : "text-dim"}`}>
+                    <CountUp value={stats.duplicateGroups} />
+                  </span>
+                  <span className={`text-dim ${stats.duplicateGroups > 0 ? statHint : ""}`}>duplicate groups</span>
                 </button>
                 <button
                   type="button"
                   aria-pressed={onlyInvisible}
                   disabled={stats.invisible === 0}
                   onClick={() => setOnlyInvisible((v) => !v)}
-                  title="Show only skills no harness can see"
-                  className={`${filterToggle} text-dim`}
+                  title={onlyInvisible ? "Show every skill" : "Show only skills no harness can see"}
+                  className={statToggle}
                 >
-                  <span className={`${bigNumber} text-ink`}>{stats.invisible}</span>invisible
+                  <span className={`${statNumber} ${stats.invisible > 0 ? "" : "text-dim"}`}>
+                    <CountUp value={stats.invisible} />
+                  </span>
+                  <span className={`text-dim ${stats.invisible > 0 ? statHint : ""}`}>invisible</span>
                 </button>
-                <span className="ml-auto text-dim">Scanned in {scan.scanMs} ms</span>
+                </div>
+                <Spread harnesses={scan.harnesses} picked={harnessId} scanMs={scan.scanMs} onPick={setHarnessId} />
               </section>
 
-              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-8 pb-4">
-                <ChartKey />
-                {filtered && (
+              {filtered && (
+                <div className="px-8 pb-4 motion-safe:animate-fade">
                   <p className="text-dim">
                     Showing {visible.length} of {stats.skills}:{" "}
                     {onFilters.map((f, i) => (
@@ -250,8 +321,8 @@ export default function App() {
                       Clear filters
                     </button>
                   </p>
-                )}
-              </div>
+                </div>
+              )}
 
               <DriftPanel
                 items={drift}
@@ -287,6 +358,7 @@ export default function App() {
                     changed={changed}
                     busyKey={busyKey}
                     harnessFilter={harnessId}
+                    query={query}
                     onHarnessFilter={setHarnessId}
                     onToggle={(skill, harness, on) => void toggle(skill, harness, on)}
                     onConvert={(skill, harness, to) => void convert(skill, harness, to)}

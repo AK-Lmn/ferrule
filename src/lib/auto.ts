@@ -30,6 +30,26 @@ export function rulesSummary(t: Triggers | undefined): string {
   return parts.length ? parts.join(", ") : "Uses its description";
 }
 
+/** True when a skill has any saved rule, so it no longer relies on its description alone. */
+export function hasRules(t: Triggers | undefined): boolean {
+  return !!t && (t.muted || t.keywords.length > 0 || t.regex.length > 0 || t.globs.length > 0);
+}
+
+/** Names containing the query, case-insensitively. A blank query keeps them all. */
+export function filterNames(names: readonly string[], query: string): string[] {
+  const q = query.trim().toLowerCase();
+  return q === "" ? [...names] : names.filter((n) => n.toLowerCase().includes(q));
+}
+
+/** One line for a prompt test, such as "1 would load, 2 suggested". */
+export function resultTally(results: readonly TestMatch[]): string {
+  const loads = results.filter((r) => r.action === "load").length;
+  const parts: string[] = [];
+  if (loads) parts.push(`${loads} would load`);
+  if (results.length - loads) parts.push(`${results.length - loads} suggested`);
+  return parts.join(", ");
+}
+
 export type Tone = "on" | "off" | "warn" | "blocked" | "native";
 
 export function statusFor(h: HarnessAutoView): { label: string; tone: Tone } {

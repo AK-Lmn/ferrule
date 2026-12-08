@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeFilters, filterSkills, libraryStats, skillState, duplicateGroupFor } from "./library";
+import { activeFilters, filterSkills, harnessSpread, libraryStats, matchParts, skillState, duplicateGroupFor } from "./library";
 import type { DuplicateGroup, HarnessInfo, ScanResult, Skill } from "./types";
 
 const dep = (harnessId: string, legacy = false) => ({
@@ -85,6 +85,53 @@ describe("activeFilters", () => {
   it("is empty when nothing is filtered, and falls back to the id for an unknown harness", () => {
     expect(activeFilters({ query: " " }, hs)).toEqual([]);
     expect(activeFilters({ harnessId: "zed" }, hs)).toEqual([{ key: "harness", label: "in zed" }]);
+  });
+});
+
+describe("matchParts", () => {
+  it("splits text around every case-insensitive match of the query", () => {
+    expect(matchParts("PDF tools for pdf files", "pdf")).toEqual([
+      { text: "PDF", hit: true },
+      { text: " tools for ", hit: false },
+      { text: "pdf", hit: true },
+      { text: " files", hit: false },
+    ]);
+  });
+
+  it("returns the text whole when the query is blank or absent", () => {
+    expect(matchParts("graphify", "  ")).toEqual([{ text: "graphify", hit: false }]);
+    expect(matchParts("graphify", "zzz")).toEqual([{ text: "graphify", hit: false }]);
+  });
+
+  it("matches the trimmed query and treats regex characters literally", () => {
+    expect(matchParts("a.b+c", " .b+ ")).toEqual([
+      { text: "a", hit: false },
+      { text: ".b+", hit: true },
+      { text: "c", hit: false },
+    ]);
+  });
+});
+
+describe("harnessSpread", () => {
+  it("lists harnesses that hold skills, with their share of all placements, in chart order", () => {
+    const hs = [
+      { ...harness("claude-code"), displayName: "Claude Code", skillCount: 150 },
+      { ...harness("codex"), skillCount: 50 },
+      { ...harness("paseo", false), skillCount: 0 },
+      { ...harness("broken"), skillCount: 9, error: "denied" },
+      { ...harness("empty"), skillCount: 0 },
+    ];
+    expect(harnessSpread(hs)).toEqual({
+      total: 200,
+      parts: [
+        { id: "claude-code", name: "Claude Code", count: 150, share: 0.75 },
+        { id: "codex", name: "codex", count: 50, share: 0.25 },
+      ],
+    });
+  });
+
+  it("is empty when nothing is found", () => {
+    expect(harnessSpread([harness("x", false)])).toEqual({ total: 0, parts: [] });
   });
 });
 

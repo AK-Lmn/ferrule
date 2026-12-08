@@ -12,9 +12,9 @@ interface Props {
 /** Something went wrong. A tinted strip with the problem colour, no box. */
 export function Problem({ title, children, onDismiss, className = "" }: Props) {
   return (
-    <div role="alert" className={`flex items-start justify-between gap-6 bg-problem-soft py-3 ${className}`}>
+    <div role="alert" className={`flex items-start justify-between gap-6 bg-problem-soft py-3 motion-safe:animate-enter ${className}`}>
       <div className="min-w-0">
-        <p className="font-semibold text-problem">{title}</p>
+        <p className="font-medium text-problem">{title}</p>
         {children && <div className="mt-0.5 break-words text-ink">{children}</div>}
       </div>
       {onDismiss && (

@@ -23,6 +23,41 @@
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  /* Motion: a screen rises 6px into place; smaller things only fade. Both settle fast. */
+  --ease-settle: cubic-bezier(0.2, 0, 0, 1);
+  --animate-enter: enter 220ms var(--ease-settle) both;
+  --animate-fade: fade 160ms var(--ease-settle) both;
+  /* A cell that was just switched settles in from a touch smaller. */
+  --animate-pop: pop 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* The spread bar's segments grow in from the left, one after another. */
+  --animate-grow: grow 560ms var(--ease-settle) both;
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+  }
+
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 html,

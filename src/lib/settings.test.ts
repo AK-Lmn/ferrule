@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSettings, isAbsolutePath, isDirty, modeWarning, toDraft, validateDraft } from "./settings";
+import { buildSettings, changedKeys, isAbsolutePath, isDirty, modeWarning, toDraft, validateDraft } from "./settings";
 import type { HarnessSetting, SettingsView } from "./types";
 
 const h = (id: string, dir: string | null, mode: HarnessSetting["defaultLinkMode"] = "junction"): HarnessSetting => ({
@@ -145,5 +145,30 @@ describe("modeWarning", () => {
   it("says nothing otherwise", () => {
     expect(modeWarning(h("antigravity", "C:\\x", "copy"), "copy")).toBeUndefined();
     expect(modeWarning(h("claude-code", "C:\\x", "junction"), "copy")).toBeUndefined();
+  });
+});
+
+describe("changedKeys", () => {
+  it("names each harness, and the shared folder, whose saved value would change", () => {
+    const v = view();
+    const d = toDraft(v);
+    d.sharedDir = "D:\\skills";
+    d.harnesses.codex.mode = "copy";
+    d.harnesses["claude-code"].dir = "C:/Users/k/.claude/skills/";
+    expect([...changedKeys(d, v)].sort()).toEqual(["codex", "shared"]);
+  });
+
+  it("treats a cleared folder as the default, so it is not a change", () => {
+    const v = view();
+    const d = toDraft(v);
+    d.harnesses.codex.dir = "  ";
+    expect(changedKeys(d, v).size).toBe(0);
+  });
+
+  it("sees a folder change on a harness with no default", () => {
+    const v = view();
+    const d = toDraft(v);
+    d.harnesses.paseo.dir = "D:\\paseo";
+    expect([...changedKeys(d, v)]).toEqual(["paseo"]);
   });
 });

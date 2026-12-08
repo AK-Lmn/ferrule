@@ -1,4 +1,4 @@
-import type { HarnessInfo, InstallRequest, InstallResult, Preview, SharedStatus } from "./types";
+import type { HarnessInfo, InstallRequest, InstallResult, Preview, PreviewSkill, SharedStatus } from "./types";
 
 /** A quick check so the Look up button only wakes up for something that could be a GitHub link or a full path
  *  on this PC. The backend checks for real. */
@@ -19,6 +19,15 @@ export function defaultTargets(harnesses: readonly HarnessInfo[]): string[] {
 /** A free name to offer when the shared folder already has a different skill under this one. */
 export function suggestFolder(folder: string, status: SharedStatus): string {
   return status === "conflict" ? `${folder}-2` : folder;
+}
+
+/** The skills of a preview whose name, description or folder contains the query, each with its place in the
+ *  full list so the pick still points at the right one. A blank query keeps them all. */
+export function filterPreview(skills: readonly PreviewSkill[], query: string): Array<{ skill: PreviewSkill; index: number }> {
+  const q = query.trim().toLowerCase();
+  return skills
+    .map((skill, index) => ({ skill, index }))
+    .filter(({ skill }) => q === "" || [skill.name, skill.description, skill.subpath].some((t) => t.toLowerCase().includes(q)));
 }
 
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
@@ -70,10 +79,10 @@ async function call<T>(command: string, args: Record<string, unknown>): Promise<
 }
 
 /** Ask Windows for a skill folder. Resolves to undefined when the person cancels. */
-export async function browseFolder(): Promise<string | undefined> {
+export async function browseFolder(title = "Choose a skill folder, or a folder of skills"): Promise<string | undefined> {
   if (!inTauri()) throw new Error("Browsing only works in the Ferrule desktop app.");
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: true, multiple: false, title: "Choose a skill folder, or a folder of skills" });
+  const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : undefined;
 }
 

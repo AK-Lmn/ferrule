@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultTargets, folderNameProblem, installSummary, looksLikeLink, suggestFolder } from "./install";
-import type { HarnessInfo, InstallResult } from "./types";
+import { defaultTargets, filterPreview, folderNameProblem, installSummary, looksLikeLink, suggestFolder } from "./install";
+import type { HarnessInfo, InstallResult, PreviewSkill } from "./types";
 
 const harness = (id: string, over: Partial<HarnessInfo> = {}): HarnessInfo => ({
   id,
@@ -122,5 +122,18 @@ describe("installSummary", () => {
   it("falls back to the id for a harness it does not know", () => {
     const s = installSummary(result({ harnesses: [{ harnessId: "ghost", ok: false, error: "unknown harness" }] }), names);
     expect(s.problems).toEqual(["ghost: unknown harness"]);
+  });
+});
+
+describe("filterPreview", () => {
+  const s = (name: string, description: string, subpath: string): PreviewSkill => ({ name, description, subpath, folder: name, status: "fresh" });
+  const skills = [s("pdf", "Read and fill PDF forms", "skills/pdf"), s("docx", "Write Word files", "skills/docx"), s("xlsx", "Spreadsheets", "office/xlsx")];
+  it("keeps every skill, with its index, for a blank query", () => {
+    expect(filterPreview(skills, " ").map((x) => x.index)).toEqual([0, 1, 2]);
+  });
+  it("matches name, description or folder, ignoring case", () => {
+    expect(filterPreview(skills, "WORD").map((x) => x.skill.name)).toEqual(["docx"]);
+    expect(filterPreview(skills, "office").map((x) => x.index)).toEqual([2]);
+    expect(filterPreview(skills, "pdf").map((x) => x.index)).toEqual([0]);
   });
 });

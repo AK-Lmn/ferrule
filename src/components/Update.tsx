@@ -76,7 +76,7 @@ export function UpdateNotice() {
   if (!found) return null;
   return (
     <section aria-label="Update available" className="border-b border-rule bg-raised px-8 py-4">
-      <p className="font-semibold">Update available</p>
+      <p className="font-medium">Update available</p>
       <p className="mt-0.5 text-dim">
         Ferrule {found.version} is ready. Installing closes Ferrule while the installer runs.
       </p>

@@ -52,6 +52,38 @@ export function libraryStats(scan: ScanResult) {
   };
 }
 
+/** Text split around each case-insensitive match of the trimmed query, for highlighting search hits. */
+export function matchParts(text: string, query: string): Array<{ text: string; hit: boolean }> {
+  const q = query.trim();
+  if (!q) return [{ text, hit: false }];
+  const lower = text.toLowerCase();
+  const needle = q.toLowerCase();
+  const out: Array<{ text: string; hit: boolean }> = [];
+  let at = 0;
+  for (let i = lower.indexOf(needle); i !== -1; i = lower.indexOf(needle, at)) {
+    if (i > at) out.push({ text: text.slice(at, i), hit: false });
+    out.push({ text: text.slice(i, i + q.length), hit: true });
+    at = i + q.length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), hit: false });
+  return out.length ? out : [{ text, hit: false }];
+}
+
+export interface SpreadPart {
+  id: string;
+  name: string;
+  count: number;
+  /** Fraction of all placements, 0 to 1. */
+  share: number;
+}
+
+/** How the placements split across harnesses that were read and hold at least one skill, in chart order. */
+export function harnessSpread(harnesses: readonly HarnessInfo[]): { total: number; parts: SpreadPart[] } {
+  const held = harnesses.filter((h) => h.detected && !h.error && h.skillCount > 0);
+  const total = held.reduce((sum, h) => sum + h.skillCount, 0);
+  return { total, parts: held.map((h) => ({ id: h.id, name: h.displayName, count: h.skillCount, share: h.skillCount / total })) };
+}
+
 export function duplicateGroupFor(skillId: string, groups: readonly DuplicateGroup[]): DuplicateGroup | undefined {
   return groups.find((g) => g.skillIds.includes(skillId));
 }

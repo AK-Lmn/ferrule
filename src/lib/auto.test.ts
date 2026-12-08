@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionFor, joinLines, parseKeywords, parseLines, rulesSummary, statusFor, switchableHarnesses, uniqueSkillNames } from "./auto";
+import { actionFor, filterNames, hasRules, joinLines, parseKeywords, parseLines, resultTally, rulesSummary, statusFor, switchableHarnesses, uniqueSkillNames } from "./auto";
 import type { HarnessAutoView, Skill, Triggers } from "./types";
 
 const view = (over: Partial<HarnessAutoView> = {}): HarnessAutoView => ({
@@ -120,5 +120,38 @@ describe("uniqueSkillNames", () => {
 
   it("lists each name once, sorted, ignoring case", () => {
     expect(uniqueSkillNames([skill("pdf", "a"), skill("Docx", "a"), skill("PDF", "b"), skill("alpha", "a")])).toEqual(["alpha", "Docx", "pdf"]);
+  });
+});
+
+describe("filterNames", () => {
+  const names = ["pdf", "docx-writer", "PDF-forms", "xlsx"];
+  it("keeps every name for a blank query", () => {
+    expect(filterNames(names, "  ")).toEqual(names);
+  });
+  it("matches anywhere in the name, ignoring case and spaces around the query", () => {
+    expect(filterNames(names, " pdf ")).toEqual(["pdf", "PDF-forms"]);
+    expect(filterNames(names, "WRIT")).toEqual(["docx-writer"]);
+  });
+});
+
+describe("hasRules", () => {
+  it("is false with no saved entry or an empty one", () => {
+    expect(hasRules(undefined)).toBe(false);
+    expect(hasRules({ keywords: [], regex: [], globs: [], muted: false })).toBe(false);
+  });
+  it("is true with any keyword, pattern, file pattern or mute", () => {
+    expect(hasRules({ keywords: ["pdf"], regex: [], globs: [], muted: false })).toBe(true);
+    expect(hasRules({ keywords: [], regex: [], globs: [], muted: true })).toBe(true);
+  });
+});
+
+describe("resultTally", () => {
+  const m = (action: "load" | "suggest") => ({ name: action, action, reason: "", score: 1 });
+  it("counts loads and suggestions", () => {
+    expect(resultTally([m("load"), m("suggest"), m("suggest")])).toBe("1 would load, 2 suggested");
+  });
+  it("leaves out a side with none", () => {
+    expect(resultTally([m("load"), m("load")])).toBe("2 would load");
+    expect(resultTally([m("suggest")])).toBe("1 suggested");
   });
 });
