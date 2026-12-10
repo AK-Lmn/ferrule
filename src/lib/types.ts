@@ -245,3 +245,10 @@ export interface RemovedSkill {
   skillId: string;
   removedAt: string;
 }
+
+export interface Resolved {
+  kept: string;
+  removed: Removed[];
+  /** Harness ids the kept skill was newly linked into. */
+  linked: string[];
+}

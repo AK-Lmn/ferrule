@@ -1,4 +1,4 @@
-import type { Removed, RemovedSkill, Restored } from "./types";
+import type { Removed, RemovedSkill, Resolved, Restored } from "./types";
 
 const inTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -31,3 +31,13 @@ export function restoredSummary(name: string, r: Restored): string {
 export const removeSkill = (skillId: string) => call<Removed>("remove_skill", { skillId });
 export const undoRemove = (backupId: string) => call<Restored>("undo_remove", { backupId });
 export const listRemoved = () => (inTauri() ? call<RemovedSkill[]>("list_removed") : Promise.resolve([]));
+
+/** `linkedNames` are the display names of `r.linked`, in the same order. */
+export function resolvedSummary(name: string, r: Resolved, linkedNames: readonly string[]): string {
+  let text = `Kept ${name} and removed ${plural(r.removed.length, "other copy", "other copies")}.`;
+  if (linkedNames.length > 0) text += ` Linked it into ${linkedNames.join(", ")}.`;
+  return text;
+}
+
+/** Keeps one skill of a duplicate group and removes the others, each with a backup. */
+export const resolveDuplicates = (keepId: string, dropIds: string[]) => call<Resolved>("resolve_duplicates", { keepId, dropIds });

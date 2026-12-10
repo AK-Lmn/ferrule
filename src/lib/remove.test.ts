@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { removedSummary, restoredSummary } from "./remove";
+import { removedSummary, resolvedSummary, restoredSummary } from "./remove";
 
 const r = (removed: number, leftAlone: number) => ({
   name: "pdf",
@@ -28,5 +28,15 @@ describe("restoredSummary", () => {
     expect(restoredSummary("pdf", { skillId: "x", restored: [], skipped: ["C:/h/pdf"] })).toBe(
       "Put pdf back. 1 deployment could not be restored because something else is there now: C:/h/pdf",
     );
+  });
+});
+
+describe("resolvedSummary", () => {
+  it("says how many copies went and where the kept one was linked", () => {
+    const removed = [r(1, 0), r(0, 0)];
+    expect(resolvedSummary("pdf", { kept: "C:/s/pdf", removed, linked: ["codex"] }, ["Codex"])).toBe(
+      "Kept pdf and removed 2 other copies. Linked it into Codex.",
+    );
+    expect(resolvedSummary("pdf", { kept: "C:/s/pdf", removed: [r(1, 0)], linked: [] }, [])).toBe("Kept pdf and removed 1 other copy.");
   });
 });

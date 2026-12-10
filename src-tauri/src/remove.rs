@@ -89,6 +89,11 @@ fn harness_dirs(defs: &[HarnessDef]) -> impl Iterator<Item = (&HarnessDef, &Path
 }
 
 pub fn remove(defs: &[HarnessDef], skill_id: &Path, paths: &Paths) -> Result<Removed, String> {
+    remove_keeping(defs, skill_id, paths, None)
+}
+
+/// `remove`, but never touches the folder at `protect`, even when its files are identical.
+pub(crate) fn remove_keeping(defs: &[HarnessDef], skill_id: &Path, paths: &Paths, protect: Option<&Path>) -> Result<Removed, String> {
     if !skill_id.join("SKILL.md").is_file() {
         return Err(format!("{} is not a skill folder (no SKILL.md)", skill_id.display()));
     }
@@ -121,7 +126,17 @@ pub fn remove(defs: &[HarnessDef], skill_id: &Path, paths: &Paths) -> Result<Rem
                         mode: linker::mode_of(e.kind),
                     });
                 }
+            } else if protect.is_some_and(|p| e.real_path == p) {
+                continue;
             } else if e.kind == LinkKind::Folder && e.content_hash == md_hash {
+                // A copy the ledger made from another skill belongs to that skill, however alike they are.
+                let path = e.path.to_string_lossy();
+                let owned_by_other = ledger_records
+                    .iter()
+                    .any(|r| ledger::same_path(&r.dest, &path) && !is_this(&r.skill_id) && Path::new(&r.skill_id).exists());
+                if owned_by_other {
+                    continue;
+                }
                 if matches!(linker::tree_hash(&e.real_path), Ok(t) if t == tree) {
                     deployments.push(Deployment {
                         harness_id: def.id.to_string(),

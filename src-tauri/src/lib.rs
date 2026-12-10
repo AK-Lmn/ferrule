@@ -1,6 +1,7 @@
 pub mod auto;
 pub mod autoconf;
 pub mod drift;
+pub mod duplicates;
 pub mod harness;
 pub mod hooks;
 pub mod hookrun;
@@ -115,6 +116,19 @@ async fn remove_skill(skill_id: String) -> Result<remove::Removed, String> {
     })
     .await
     .map_err(|e| format!("remove failed: {e}"))?
+}
+
+/// Keeps one skill of a duplicate group, removes the others and links the kept one where they were.
+#[tauri::command]
+async fn resolve_duplicates(keep_id: String, drop_ids: Vec<String>) -> Result<duplicates::Resolved, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (settings, defs) = current(&home)?;
+        let drops: Vec<PathBuf> = drop_ids.iter().map(PathBuf::from).collect();
+        duplicates::resolve(&defs, std::path::Path::new(&keep_id), &drops, &remove::Paths::for_home(&home, &settings.shared_dir))
+    })
+    .await
+    .map_err(|e| format!("resolve failed: {e}"))?
 }
 
 /// Puts a removed skill back from its backup.
@@ -397,6 +411,7 @@ pub fn run() {
             enable_skill,
             disable_skill,
             remove_skill,
+            resolve_duplicates,
             undo_remove,
             list_removed,
             check_skill_updates,

@@ -23,6 +23,7 @@ interface Props {
   onToggle: (skill: Skill, harness: HarnessInfo, turnOn: boolean) => void;
   onConvert: (skill: Skill, harness: HarnessInfo, to: LinkMode) => void;
   onRemove: (skill: Skill) => void;
+  onResolve: (keep: Skill, drop: Skill[]) => void;
 }
 
 interface NavProps {
@@ -216,8 +217,9 @@ function Detail(props: {
   busyKey: string | undefined;
   onConvert: Props["onConvert"];
   onRemove: Props["onRemove"];
+  onResolve: Props["onResolve"];
 }) {
-  const { id, skill, harnesses, allSkills, duplicate, busyKey, onConvert, onRemove } = props;
+  const { id, skill, harnesses, allSkills, duplicate, busyKey, onConvert, onRemove, onResolve } = props;
   const places = placements(skill, harnesses, allSkills);
   const others = duplicate ? allSkills.filter((s) => s.id !== skill.id && duplicate.skillIds.includes(s.id)) : [];
   const offered = new Set<string>();
@@ -277,10 +279,36 @@ function Detail(props: {
                 </li>
               ))}
             </ul>
+            <KeepButton skill={skill} others={others} busyKey={busyKey} onResolve={onResolve} />
           </div>
         )}
         <RemoveButton skill={skill} busyKey={busyKey} onRemove={onRemove} />
       </div>
+    </div>
+  );
+}
+
+/** Keeps this copy of a duplicate and removes the others. Two clicks, like Remove. */
+function KeepButton({ skill, others, busyKey, onResolve }: { skill: Skill; others: Skill[]; busyKey: string | undefined; onResolve: Props["onResolve"] }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => setArmed(false), [skill.id]);
+  const working = busyKey === `${skill.id}|resolve`;
+  const n = others.length;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <button type="button" disabled={busyKey !== undefined} onClick={() => (armed ? onResolve(skill, others) : setArmed(true))} className={armed ? btnDanger : btn}>
+        {working ? "Resolving" : armed ? `Remove ${n === 1 ? "the other copy" : `${n} other copies`}` : "Keep this one"}
+      </button>
+      {armed && !working && (
+        <>
+          <span className="text-dim">
+            {n === 1 ? "The other copy is" : "The others are"} backed up and removed, and this one is linked into every harness that had them.
+          </span>
+          <button type="button" onClick={() => setArmed(false)} className="text-dim underline underline-offset-2 hover:text-ink">
+            Cancel
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -316,7 +344,7 @@ function RemoveButton({ skill, busyKey, onRemove }: { skill: Skill; busyKey: str
 }
 
 export function SkillChart(props: Props) {
-  const { harnesses, skills, allSkills, duplicates, changed, busyKey, harnessFilter, query, onHarnessFilter, onToggle, onConvert, onRemove } = props;
+  const { harnesses, skills, allSkills, duplicates, changed, busyKey, harnessFilter, query, onHarnessFilter, onToggle, onConvert, onRemove, onResolve } = props;
   const [open, setOpen] = useState<string | undefined>();
   const gridStyle = { "--cols": harnesses.length } as CSSProperties;
 
@@ -424,6 +452,7 @@ export function SkillChart(props: Props) {
                   busyKey={busyKey}
                   onConvert={onConvert}
                   onRemove={onRemove}
+                  onResolve={onResolve}
                 />
               )}
             </li>

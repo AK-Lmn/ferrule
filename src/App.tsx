@@ -12,7 +12,7 @@ import { UpdatesPanel } from "./components/UpdatesPanel";
 import { activeFilters, filterSkills, libraryStats, type FilterKey } from "./lib/library";
 import { checkDrift, forgetDeployment, repairDrift } from "./lib/drift";
 import { convertSkill, disableSkill, enableSkill, errorText } from "./lib/manage";
-import { removedSummary, removeSkill, restoredSummary, undoRemove } from "./lib/remove";
+import { removedSummary, removeSkill, resolvedSummary, resolveDuplicates, restoredSummary, undoRemove } from "./lib/remove";
 import { scanHarnesses } from "./lib/scan";
 import { checkUpdates, nameFor, updateSkill } from "./lib/updates";
 import type { DriftItem, HarnessInfo, LinkMode, ScanResult, Skill, UpdateStatus } from "./lib/types";
@@ -129,6 +129,26 @@ export default function App() {
       }
     },
     [rescan],
+  );
+
+  const resolve = useCallback(
+    async (keep: Skill, drop: Skill[]) => {
+      setBusyKey(`${keep.id}|resolve`);
+      setActionError(undefined);
+      setDone(undefined);
+      try {
+        const r = await resolveDuplicates(keep.id, drop.map((d) => d.id));
+        const names = r.linked.map((id) => scan?.harnesses.find((h) => h.id === id)?.displayName ?? id);
+        setDone({ text: `${resolvedSummary(keep.name, r, names)} Removed copies can be restored from Settings.` });
+        setChanged((cur) => new Set(cur).add(r.kept));
+      } catch (e) {
+        setActionError(`${keep.name}: ${errorText(e)}`);
+      } finally {
+        setBusyKey(undefined);
+        await rescan();
+      }
+    },
+    [rescan, scan],
   );
 
   const undo = useCallback(
@@ -475,6 +495,7 @@ export default function App() {
                     onToggle={(skill, harness, on) => void toggle(skill, harness, on)}
                     onConvert={(skill, harness, to) => void convert(skill, harness, to)}
                     onRemove={(skill) => void remove(skill)}
+                    onResolve={(keep, drop) => void resolve(keep, drop)}
                   />
                   {visible.length === 0 && (
                     <p className="px-8 py-8 text-dim">

@@ -245,3 +245,19 @@ fn json_shape_is_camel_case() {
     assert!(v.get("backupId").is_some() && v.get("leftAlone").is_some());
     let _ = LinkMode::Copy;
 }
+
+#[test]
+fn an_identical_copy_recorded_for_another_skill_is_not_removed() {
+    let fx = Fx::new(&[".claude", ".gemini"]);
+    let kept = fx.shared("alpha");
+    fx.deploy(&kept, "antigravity");
+    // The same files again, as the only copy in Claude Code's folder.
+    let twin = fx.skill(&fx.dir_of("claude-code"), "alpha", "shared body");
+
+    let done = remove(&fx.defs, &twin, &fx.paths()).unwrap();
+
+    assert!(!exists(&twin));
+    assert!(fx.dir_of("antigravity").join("alpha/SKILL.md").is_file());
+    assert!(done.removed.is_empty());
+    assert_eq!(ledger::load(&fx.paths().ledger).unwrap().len(), 1);
+}
