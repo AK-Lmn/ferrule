@@ -17,7 +17,7 @@ import {
   type Progress,
   type Staged,
 } from "../lib/update";
-import { lastCheckedText, markChecked, readPrefs, writePrefs, type UpdatePrefs } from "../lib/updatePrefs";
+import { lastCheckedText, markChecked, readPrefs, readSkillCheck, writePrefs, writeSkillCheck, type UpdatePrefs } from "../lib/updatePrefs";
 import { btn, btnPrimary, heading } from "../ui";
 
 const store = () => window.localStorage;
@@ -171,6 +171,7 @@ function Pref(props: {
 /** The Settings section: when to check and whether to install on its own, plus a check by hand. */
 export function UpdateCheck() {
   const [prefs, setPrefs] = useState<UpdatePrefs>(() => readPrefs(store()));
+  const [skillCheck, setSkillCheck] = useState(() => readSkillCheck(store()));
   const [version, setVersion] = useState<string | undefined>();
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<CheckResult | undefined>();
@@ -233,6 +234,16 @@ export function UpdateCheck() {
               ? "Downloads a new version in the background and installs it when you close Ferrule, so nothing interrupts your work."
               : "Needs the startup check above."
           }
+        />
+        <Pref
+          id="skill-updates-on-start"
+          checked={skillCheck}
+          onChange={(on) => {
+            writeSkillCheck(store(), on);
+            setSkillCheck(on);
+          }}
+          title="Check skills from GitHub for updates when Ferrule starts"
+          hint="Downloads the repo of every skill installed from GitHub and compares it with your copy. Nothing is installed until you choose. Off means the library's Updates button is the only check."
         />
       </div>
       <div className="mt-5 flex items-center gap-3">

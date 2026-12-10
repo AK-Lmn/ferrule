@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nameFor, summarizeUpdates, updateRows } from "./updates";
+import { nameFor, summarizeUpdates, updatableTogether, updateRows } from "./updates";
 import type { Skill, UpdateStatus } from "./types";
 
 const st = (skillId: string, state: UpdateStatus["state"], over: Partial<UpdateStatus> = {}): UpdateStatus => ({
@@ -46,5 +46,16 @@ describe("summarizeUpdates", () => {
       "2 updates available, 1 could not be checked",
     );
     expect(summarizeUpdates([st("C:/s/c", "unavailable")])).toBe("1 skill could not be checked");
+  });
+});
+
+describe("updatableTogether", () => {
+  const st = (skillId: string, state: UpdateStatus["state"], localChanges = false): UpdateStatus => ({ skillId, source: "s", state, localChanges, message: null });
+  it("takes available updates without local edits, in order", () => {
+    const list = [st("a", "available"), st("b", "available", true), st("c", "up-to-date"), st("d", "unavailable"), st("e", "available")];
+    expect(updatableTogether(list).map((s) => s.skillId)).toEqual(["a", "e"]);
+  });
+  it("is empty before a check", () => {
+    expect(updatableTogether(undefined)).toEqual([]);
   });
 });

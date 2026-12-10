@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PREFS, lastCheckedText, markChecked, readPrefs, startupPlan, writePrefs, type KeyValue } from "./updatePrefs";
+import { DEFAULT_PREFS, lastCheckedText, markChecked, readPrefs, readSkillCheck, startupPlan, writePrefs, writeSkillCheck, type KeyValue } from "./updatePrefs";
 
 function memory(initial: Record<string, string> = {}): KeyValue & { data: Record<string, string> } {
   const data = { ...initial };
@@ -86,5 +86,22 @@ describe("lastCheckedText", () => {
   });
   it("treats a time in the future as just now", () => {
     expect(lastCheckedText("2026-12-09T13:00:00.000Z", now)).toBe("Last checked just now");
+  });
+});
+
+describe("skill update check on start", () => {
+  it("is off until turned on", () => {
+    expect(readSkillCheck(memory())).toBe(false);
+  });
+  it("remembers the choice", () => {
+    const s = memory();
+    writeSkillCheck(s, true);
+    expect(readSkillCheck(s)).toBe(true);
+    writeSkillCheck(s, false);
+    expect(readSkillCheck(s)).toBe(false);
+  });
+  it("treats junk as off", () => {
+    expect(readSkillCheck(memory({ "ferrule.skillUpdates": "{oops" }))).toBe(false);
+    expect(readSkillCheck(memory({ "ferrule.skillUpdates": '{"checkOnStart":"yes"}' }))).toBe(false);
   });
 });

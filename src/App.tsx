@@ -14,7 +14,8 @@ import { checkDrift, forgetDeployment, repairDrift } from "./lib/drift";
 import { convertSkill, disableSkill, enableSkill, errorText } from "./lib/manage";
 import { removedSummary, removeSkill, resolvedSummary, resolveDuplicates, restoredSummary, undoRemove } from "./lib/remove";
 import { scanHarnesses } from "./lib/scan";
-import { checkUpdates, nameFor, updateSkill } from "./lib/updates";
+import { checkUpdates, nameFor, updateRows, updateSkill } from "./lib/updates";
+import { readSkillCheck } from "./lib/updatePrefs";
 import type { DriftItem, HarnessInfo, LinkMode, ScanResult, Skill, UpdateStatus } from "./lib/types";
 import { btn, btnDanger, btnPrimary, page } from "./ui";
 
@@ -186,39 +187,69 @@ export default function App() {
     [rescan],
   );
 
-  const runUpdateCheck = useCallback(async () => {
+  // `quiet` is the startup check: it shows the panel only when there is something to act on.
+  const runUpdateCheck = useCallback(async (quiet = false) => {
     setCheckingUpdates(true);
-    setActionError(undefined);
+    if (!quiet) setActionError(undefined);
     try {
-      setUpdates(await checkUpdates());
+      const found = await checkUpdates();
+      setUpdates(quiet && updateRows(found).length === 0 ? undefined : found);
     } catch (e) {
-      setActionError(`Could not check for updates: ${errorText(e)}`);
+      if (!quiet) setActionError(`Could not check for updates: ${errorText(e)}`);
     } finally {
       setCheckingUpdates(false);
     }
   }, []);
 
-  const applyUpdate = useCallback(
-    async (status: UpdateStatus, overwriteLocal: boolean) => {
+  useEffect(() => {
+    if (readSkillCheck(localStorage)) void runUpdateCheck(true);
+  }, [runUpdateCheck]);
+
+  /** Updates one skill. Returns a problem to report, if any. Does not rescan. */
+  const updateOne = useCallback(
+    async (status: UpdateStatus, overwriteLocal: boolean): Promise<string | undefined> => {
       const name = nameFor(status.skillId, scan?.skills ?? []);
       setUpdateBusy(status.skillId);
-      setActionError(undefined);
       try {
         const done = await updateSkill(status.skillId, overwriteLocal);
         setChanged((cur) => new Set(cur).add(status.skillId));
         setUpdates((cur) => cur?.map((s) => (s.skillId === status.skillId ? { ...s, state: "up-to-date", localChanges: false } : s)));
         if (done.failed.length > 0) {
           const list = done.failed.map((f) => `${f.dest} (${f.error})`).join("; ");
-          setActionError(`${name} was updated, but some copies could not be refreshed: ${list}`);
+          return `${name} was updated, but some copies could not be refreshed: ${list}`;
         }
       } catch (e) {
-        setActionError(`${name}: ${errorText(e)}`);
-      } finally {
-        setUpdateBusy(undefined);
-        await rescan();
+        return `${name}: ${errorText(e)}`;
       }
+      return undefined;
     },
-    [rescan, scan],
+    [scan],
+  );
+
+  const applyUpdate = useCallback(
+    async (status: UpdateStatus, overwriteLocal: boolean) => {
+      setActionError(undefined);
+      const problem = await updateOne(status, overwriteLocal);
+      if (problem) setActionError(problem);
+      setUpdateBusy(undefined);
+      await rescan();
+    },
+    [rescan, updateOne],
+  );
+
+  const applyAll = useCallback(
+    async (statuses: UpdateStatus[]) => {
+      setActionError(undefined);
+      const problems: string[] = [];
+      for (const s of statuses) {
+        const problem = await updateOne(s, false);
+        if (problem) problems.push(problem);
+      }
+      if (problems.length > 0) setActionError(problems.join(" "));
+      setUpdateBusy(undefined);
+      await rescan();
+    },
+    [rescan, updateOne],
   );
 
   const open = useCallback((next: Screen) => {
@@ -453,6 +484,7 @@ export default function App() {
                 skills={scan.skills}
                 busyId={updateBusy}
                 onUpdate={(s, overwrite) => void applyUpdate(s, overwrite)}
+                onUpdateAll={(list) => void applyAll(list)}
                 onDismiss={() => setUpdates(undefined)}
               />
 

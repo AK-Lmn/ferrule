@@ -13,6 +13,11 @@ export function updateRows(statuses: readonly UpdateStatus[]): UpdateStatus[] {
   return [...statuses.filter((s) => s.state === "available"), ...statuses.filter((s) => s.state === "unavailable")];
 }
 
+/** Updates that need no extra confirmation: available, with no edits made here. */
+export function updatableTogether(statuses: readonly UpdateStatus[] | undefined): UpdateStatus[] {
+  return (statuses ?? []).filter((s) => s.state === "available" && !s.localChanges);
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function summarizeUpdates(statuses: readonly UpdateStatus[] | undefined): string {

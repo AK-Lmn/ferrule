@@ -72,3 +72,23 @@ export function lastCheckedText(iso: string | undefined, now: Date = new Date())
   if (days < 7) return `Last checked ${days} days ago`;
   return `Last checked ${at.getDate()} ${MONTHS[at.getMonth()]} ${at.getFullYear()}`;
 }
+
+// Checking skills installed from GitHub downloads every source repo, so it is off unless chosen.
+const SKILL_KEY = "ferrule.skillUpdates";
+
+export function readSkillCheck(store: KeyValue): boolean {
+  try {
+    const raw = JSON.parse(store.getItem(SKILL_KEY) ?? "null") as { checkOnStart?: unknown } | null;
+    return raw?.checkOnStart === true;
+  } catch {
+    return false;
+  }
+}
+
+export function writeSkillCheck(store: KeyValue, on: boolean): void {
+  try {
+    store.setItem(SKILL_KEY, JSON.stringify({ checkOnStart: on }));
+  } catch {
+    // Same as writePrefs: the choice lasts until Ferrule closes.
+  }
+}

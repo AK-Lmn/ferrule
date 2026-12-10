@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { nameFor, summarizeUpdates, updateRows } from "../lib/updates";
+import { nameFor, summarizeUpdates, updatableTogether, updateRows } from "../lib/updates";
 import type { Skill, UpdateStatus } from "../lib/types";
 import { btn, btnDanger, btnPrimary } from "../ui";
 
@@ -10,6 +10,8 @@ interface Props {
   /** `skillId` of the skill being updated, if any. */
   busyId: string | undefined;
   onUpdate: (status: UpdateStatus, overwriteLocal: boolean) => void;
+  /** Updates every skill in the list that has no edits made here. */
+  onUpdateAll: (statuses: UpdateStatus[]) => void;
   onDismiss: () => void;
 }
 
@@ -20,11 +22,13 @@ function sourceLabel(source: string): string {
   return m[2] ? `${m[1]} / ${m[2]}` : m[1];
 }
 
-export function UpdatesPanel({ statuses, skills, busyId, onUpdate, onDismiss }: Props) {
+export function UpdatesPanel({ statuses, skills, busyId, onUpdate, onUpdateAll, onDismiss }: Props) {
   // Replacing edits made here needs a second click on the same skill.
   const [armed, setArmed] = useState<string | undefined>();
   if (statuses === undefined) return null;
   const rows = updateRows(statuses);
+  const together = updatableTogether(statuses);
+  const edited = rows.filter((s) => s.state === "available" && s.localChanges).length;
 
   return (
     <section aria-labelledby="updates-heading" className="border-y border-rule bg-raised px-8 pb-2 pt-4">
@@ -32,10 +36,22 @@ export function UpdatesPanel({ statuses, skills, busyId, onUpdate, onDismiss }: 
         <h2 id="updates-heading" className="font-medium">
           {summarizeUpdates(statuses)}
         </h2>
-        <button type="button" onClick={onDismiss} disabled={busyId !== undefined} className="text-dim underline underline-offset-2 hover:text-ink">
-          Close
-        </button>
+        <div className="flex shrink-0 items-center gap-4">
+          {together.length > 1 && (
+            <button type="button" disabled={busyId !== undefined} onClick={() => onUpdateAll(together)} className={`${btnPrimary} h-8`}>
+              {busyId !== undefined ? "Updating" : `Update all ${together.length}`}
+            </button>
+          )}
+          <button type="button" onClick={onDismiss} disabled={busyId !== undefined} className="text-dim underline underline-offset-2 hover:text-ink">
+            Close
+          </button>
+        </div>
       </div>
+      {together.length > 1 && edited > 0 && (
+        <p className="mt-1 text-dim">
+          {edited === 1 ? "The skill edited here is" : `The ${edited} skills edited here are`} left out, so your changes are not replaced without asking.
+        </p>
+      )}
       {rows.length === 0 ? (
         <div className="h-2" />
       ) : (
