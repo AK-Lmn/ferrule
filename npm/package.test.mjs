@@ -7,10 +7,14 @@ const read = (rel) => readFileSync(here(rel), "utf8");
 const pkg = JSON.parse(read("./package.json"));
 
 describe("npm package manifest", () => {
-  it("is published as ferrule with a ferrule command", () => {
-    expect(pkg.name).toBe("ferrule");
+  it("is published as @aklmnz/ferrule with a ferrule command", () => {
+    // npm refuses the bare name "ferrule" as too close to "rrule", so the package lives under the owner's scope.
+    expect(pkg.name).toBe("@aklmnz/ferrule");
     expect(pkg.private).toBeUndefined();
     expect(pkg.bin).toEqual({ ferrule: "bin/ferrule.mjs" });
+  });
+  it("is public, since a scoped package is private unless it says otherwise", () => {
+    expect(pkg.publishConfig?.access).toBe("public");
   });
   it("starts the command with a node shebang", () => {
     expect(read("./bin/ferrule.mjs").split(/\r?\n/)[0]).toBe("#!/usr/bin/env node");

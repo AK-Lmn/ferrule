@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Entry point for `npx ferrule`. Wires the real network, disk and process calls into lib/cli.mjs.
+// Entry point for `npx @aklmnz/ferrule`. Wires the real network, disk and process calls into lib/cli.mjs.
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";

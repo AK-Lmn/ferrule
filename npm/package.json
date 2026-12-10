@@ -1,5 +1,5 @@
 {
-  "name": "ferrule",
+  "name": "@aklmnz/ferrule",
   "version": "0.1.3",
   "description": "One window for every AI agent skill on your PC.",
   "type": "module",
@@ -11,6 +11,9 @@
     "lib/cli.mjs",
     "lib/release.mjs"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=18"
   },

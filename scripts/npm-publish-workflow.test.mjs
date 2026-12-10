@@ -89,7 +89,7 @@ describe("publish job", () => {
     expect(publish.run).toMatch(/npm view/);
     expect(publish.run.indexOf("npm view")).toBeLessThan(publish.run.lastIndexOf("npm publish"));
   });
-  it("puts a pre-release under the next tag, so npx ferrule keeps giving the stable version", () => {
+  it("puts a pre-release under the next tag, so npx @aklmnz/ferrule keeps giving the stable version", () => {
     const publish = stepAt(/npm publish/);
     expect(publish.run).toMatch(/--tag next/);
     expect(publish.run).toMatch(/PRERELEASE/);

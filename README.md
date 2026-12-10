@@ -15,13 +15,13 @@ Everything runs locally, with no account and no telemetry. The app is built with
 
 ## Install
 
-No release has been published yet. Once one is, either download `Ferrule_<version>_x64-setup.exe` from [Releases](https://github.com/AK-Lmn/ferrule/releases) and run it, or use npm:
+Download `Ferrule_<version>_x64-setup.exe` from [Releases](https://github.com/AK-Lmn/ferrule/releases) and run it, or use npm:
 
 ```powershell
-npx ferrule install
+npx @aklmnz/ferrule install
 ```
 
-That downloads the installer from the matching GitHub release, checks it against the release's `SHA256SUMS.txt` and runs it. Afterwards `npx ferrule` starts the app. The npm package holds no app code and runs nothing at install time.
+That downloads the installer from the matching GitHub release, checks it against the release's `SHA256SUMS.txt` and runs it. Afterwards `npx @aklmnz/ferrule` starts the app. The npm package holds no app code and runs nothing at install time.
 
 The installer sets Ferrule up for the current user and needs no admin rights. It is not code signed yet, so Windows SmartScreen will probably warn you the first time. Choose More info, then Run anyway, if you trust the download. To check the file first, compare its hash with the one in `SHA256SUMS.txt`:
 

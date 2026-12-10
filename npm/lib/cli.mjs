@@ -1,4 +1,4 @@
-// The command line behind `npx ferrule`. Everything that touches the outside world comes in through `deps`,
+// The command line behind `npx @aklmnz/ferrule`. Everything that touches the outside world comes in through `deps`,
 // so the tests run without a network, a disk or a real installer.
 import { installedExe, installerName, parseSums, releaseUrls, verifyDownload } from "./release.mjs";
 
@@ -34,7 +34,7 @@ async function download(deps, url, as) {
 async function open(deps) {
   const exe = (deps.installedExe ?? installedExe)(deps.env);
   if (!exe || !deps.exists(exe)) {
-    deps.err("Ferrule is not installed. Run: ferrule install");
+    deps.err("Ferrule is not installed. Run: npx @aklmnz/ferrule install");
     return 1;
   }
   await deps.launch(exe, [], { wait: false });
