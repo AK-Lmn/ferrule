@@ -9,6 +9,8 @@
 
 Ferrule is a Windows desktop app that shows every AI agent skill on your PC in one window and manages them across Claude Code, Codex, OpenCode, Antigravity and Paseo.
 
+![The Ferrule library: 30 skills in one list, with a column per harness showing where each skill is linked, copied or turned off](docs/library.png)
+
 Each harness keeps skills in its own folder. Install the same skill a few times and you end up with copies in three places and no way to tell which one is current. Ferrule keeps one shared copy, links it into the harnesses you choose, and tells you when a link or copy has gone wrong.
 
 Everything runs locally, with no account and no telemetry. The app is built with Tauri 2, React and Rust and is about 7 MB. So far it has only been run on Windows 11.
