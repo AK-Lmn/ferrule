@@ -13,6 +13,7 @@ pub mod linker;
 pub mod manage;
 pub mod remove;
 pub mod opencode;
+pub mod portable;
 pub mod matcher;
 pub mod scan;
 pub mod settings;
@@ -165,6 +166,58 @@ async fn list_removed() -> Result<Vec<remove::RemovedSkill>, String> {
     let home = home()?;
     let (settings, _) = current(&home)?;
     remove::list(&remove::Paths::for_home(&home, &settings.shared_dir))
+}
+
+fn portable_paths(home: &std::path::Path, settings: &Settings) -> portable::Paths {
+    portable::Paths {
+        shared: PathBuf::from(&settings.shared_dir),
+        ledger: ledger::default_path(home),
+        sources: sources::default_path(home),
+        ferrule_dir: autoconf::ferrule_dir(home),
+    }
+}
+
+/// Writes the library (skills, sources, harnesses and trigger rules) to a file for another PC.
+#[tauri::command]
+async fn export_library(path: String) -> Result<usize, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (_, defs) = current(&home)?;
+        let skills = scan::scan_defs(defs).skills;
+        let file = portable::export(&skills, &sources::load(&sources::default_path(&home))?, &autoconf::load_triggers(&autoconf::ferrule_dir(&home))?);
+        portable::write_file(std::path::Path::new(&path), &file)?;
+        Ok(file.skills.len())
+    })
+    .await
+    .map_err(|e| format!("export failed: {e}"))?
+}
+
+/// What importing a library file would do, without doing it.
+#[tauri::command]
+async fn preview_import(path: String) -> Result<Vec<portable::PlanItem>, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (settings, defs) = current(&home)?;
+        let file = portable::read_file(std::path::Path::new(&path))?;
+        let skills = scan::scan_defs(defs.clone()).skills;
+        Ok(portable::plan(&defs, &file, &skills, std::path::Path::new(&settings.shared_dir)))
+    })
+    .await
+    .map_err(|e| format!("reading the file failed: {e}"))?
+}
+
+/// Imports a library file: links skills already here, installs the ones from GitHub, adds rules.
+#[tauri::command]
+async fn apply_import(path: String) -> Result<portable::Imported, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (settings, defs) = current(&home)?;
+        let file = portable::read_file(std::path::Path::new(&path))?;
+        let skills = scan::scan_defs(defs.clone()).skills;
+        Ok(portable::apply(&installer::Fetch::github(), &defs, &file, &skills, &portable_paths(&home, &settings)))
+    })
+    .await
+    .map_err(|e| format!("import failed: {e}"))?
 }
 
 /// Looks up the skills behind a GitHub link without installing anything.
@@ -427,6 +480,9 @@ pub fn run() {
             enable_skill,
             disable_skill,
             remove_skill,
+            export_library,
+            preview_import,
+            apply_import,
             skill_detail,
             open_skill_folder,
             resolve_duplicates,

@@ -271,3 +271,19 @@ export interface SkillDetail {
   fileCount: number;
   source: SourceRecord | null;
 }
+
+export interface PlanItem {
+  name: string;
+  folder: string;
+  source: string | null;
+  action: "present" | "link" | "install" | "missing";
+  /** Harnesses on this PC the import will touch. */
+  harnesses: string[];
+  /** Harnesses from the other PC that are not set up here. */
+  notHere: string[];
+}
+
+export interface Imported {
+  items: Array<{ folder: string; ok: boolean; message: string }>;
+  rulesAdded: number;
+}
