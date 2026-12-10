@@ -17,7 +17,7 @@ fn folders_are_added_once_and_removed() {
     let p = proj.to_string_lossy().into_owned();
 
     assert!(load(&list).unwrap().is_empty());
-    assert_eq!(add(&list, &p).unwrap(), [p.clone()]);
+    assert_eq!(add(&list, &p).unwrap(), std::slice::from_ref(&p));
     assert_eq!(add(&list, &p.to_uppercase()).unwrap().len(), 1, "the same folder twice is one entry");
     assert_eq!(remove(&list, &p.to_uppercase()).unwrap(), Vec::<String>::new());
 }
