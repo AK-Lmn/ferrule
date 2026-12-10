@@ -25,3 +25,18 @@ export function Problem({ title, children, onDismiss, className = "" }: Props) {
     </div>
   );
 }
+
+/** Something finished. A plain strip under a hairline, with room for one follow-up action such as Undo. */
+export function Done({ children, action, onDismiss, className = "" }: { children: ReactNode; action?: ReactNode; onDismiss: () => void; className?: string }) {
+  return (
+    <div role="status" className={`flex items-center justify-between gap-6 border-b border-rule bg-raised py-3 motion-safe:animate-enter ${className}`}>
+      <p className="min-w-0 break-words">{children}</p>
+      <div className="flex shrink-0 items-center gap-2">
+        {action}
+        <button type="button" onClick={onDismiss} className={`${btn} h-8`}>
+          Dismiss
+        </button>
+      </div>
+    </div>
+  );
+}

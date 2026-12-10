@@ -1,9 +1,9 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { cellKind, cellLabel, gridStep, harnessMark, placements, type CellKind, type GridPos, type MarkTone } from "../lib/chart";
 import { duplicateGroupFor, matchParts, skillState } from "../lib/library";
 import { convertOption } from "../lib/toggle";
 import type { DuplicateGroup, HarnessInfo, LinkMode, Skill } from "../lib/types";
-import { btn } from "../ui";
+import { btn, btnDanger } from "../ui";
 import { Mark, Tile, toneFill } from "./Tile";
 
 interface Props {
@@ -22,6 +22,7 @@ interface Props {
   onHarnessFilter: (id: string | undefined) => void;
   onToggle: (skill: Skill, harness: HarnessInfo, turnOn: boolean) => void;
   onConvert: (skill: Skill, harness: HarnessInfo, to: LinkMode) => void;
+  onRemove: (skill: Skill) => void;
 }
 
 interface NavProps {
@@ -214,8 +215,9 @@ function Detail(props: {
   duplicate: DuplicateGroup | undefined;
   busyKey: string | undefined;
   onConvert: Props["onConvert"];
+  onRemove: Props["onRemove"];
 }) {
-  const { id, skill, harnesses, allSkills, duplicate, busyKey, onConvert } = props;
+  const { id, skill, harnesses, allSkills, duplicate, busyKey, onConvert, onRemove } = props;
   const places = placements(skill, harnesses, allSkills);
   const others = duplicate ? allSkills.filter((s) => s.id !== skill.id && duplicate.skillIds.includes(s.id)) : [];
   const offered = new Set<string>();
@@ -277,13 +279,44 @@ function Detail(props: {
             </ul>
           </div>
         )}
+        <RemoveButton skill={skill} busyKey={busyKey} onRemove={onRemove} />
       </div>
     </div>
   );
 }
 
+/** Removing takes two clicks: the first arms the button and says what will happen. */
+function RemoveButton({ skill, busyKey, onRemove }: { skill: Skill; busyKey: string | undefined; onRemove: Props["onRemove"] }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => setArmed(false), [skill.id]);
+  const working = busyKey === `${skill.id}|remove`;
+  const where = skill.deployments.length;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-rule pt-4">
+      <button
+        type="button"
+        disabled={busyKey !== undefined}
+        onClick={() => (armed ? onRemove(skill) : setArmed(true))}
+        className={armed ? btnDanger : btn}
+      >
+        {working ? "Removing" : armed ? "Remove for good" : "Remove skill"}
+      </button>
+      {armed && !working && (
+        <>
+          <span className="text-dim">
+            Deletes the folder and {where === 1 ? "its link" : `all ${where} places it is linked or copied`}. A backup is kept, so you can undo.
+          </span>
+          <button type="button" onClick={() => setArmed(false)} className="text-dim underline underline-offset-2 hover:text-ink">
+            Cancel
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function SkillChart(props: Props) {
-  const { harnesses, skills, allSkills, duplicates, changed, busyKey, harnessFilter, query, onHarnessFilter, onToggle, onConvert } = props;
+  const { harnesses, skills, allSkills, duplicates, changed, busyKey, harnessFilter, query, onHarnessFilter, onToggle, onConvert, onRemove } = props;
   const [open, setOpen] = useState<string | undefined>();
   const gridStyle = { "--cols": harnesses.length } as CSSProperties;
 
@@ -390,6 +423,7 @@ export function SkillChart(props: Props) {
                   duplicate={duplicate}
                   busyKey={busyKey}
                   onConvert={onConvert}
+                  onRemove={onRemove}
                 />
               )}
             </li>

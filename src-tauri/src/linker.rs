@@ -210,7 +210,7 @@ fn copy_atomic(source: &Path, dest: &Path) -> io::Result<()> {
     result
 }
 
-fn copy_tree(from: &Path, to: &Path, depth: usize) -> io::Result<()> {
+pub(crate) fn copy_tree(from: &Path, to: &Path, depth: usize) -> io::Result<()> {
     if depth > MAX_DEPTH {
         return Err(io::Error::other(format!("{} is nested too deeply", from.display())));
     }

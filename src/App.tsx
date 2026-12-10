@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AutoPanel } from "./components/AutoPanel";
 import { DriftPanel } from "./components/DriftPanel";
 import { InstallPanel } from "./components/InstallPanel";
-import { Problem } from "./components/Notice";
+import { Done, Problem } from "./components/Notice";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { CountUp } from "./components/CountUp";
 import { SkillChart } from "./components/SkillChart";
@@ -12,6 +12,7 @@ import { UpdatesPanel } from "./components/UpdatesPanel";
 import { activeFilters, filterSkills, libraryStats, type FilterKey } from "./lib/library";
 import { checkDrift, forgetDeployment, repairDrift } from "./lib/drift";
 import { convertSkill, disableSkill, enableSkill, errorText } from "./lib/manage";
+import { removedSummary, removeSkill, restoredSummary, undoRemove } from "./lib/remove";
 import { scanHarnesses } from "./lib/scan";
 import { checkUpdates, nameFor, updateSkill } from "./lib/updates";
 import type { DriftItem, HarnessInfo, LinkMode, ScanResult, Skill, UpdateStatus } from "./lib/types";
@@ -41,6 +42,8 @@ export default function App() {
   const [scanning, setScanning] = useState(true);
   const [scanError, setScanError] = useState<string | undefined>();
   const [actionError, setActionError] = useState<string | undefined>();
+  // The last finished change, with an undo when it can be taken back.
+  const [done, setDone] = useState<{ text: string; undo?: { backupId: string; name: string } } | undefined>();
   const [busyKey, setBusyKey] = useState<string | undefined>();
   const [drift, setDrift] = useState<DriftItem[]>([]);
   const [driftBusy, setDriftBusy] = useState<string | undefined>();
@@ -108,6 +111,42 @@ export default function App() {
   const convert = useCallback(
     (skill: Skill, harness: HarnessInfo, to: LinkMode) => change(skill, harness, () => convertSkill(skill.id, harness.id, to)),
     [change],
+  );
+
+  const remove = useCallback(
+    async (skill: Skill) => {
+      setBusyKey(`${skill.id}|remove`);
+      setActionError(undefined);
+      setDone(undefined);
+      try {
+        const r = await removeSkill(skill.id);
+        setDone({ text: removedSummary(r), undo: { backupId: r.backupId, name: r.name } });
+      } catch (e) {
+        setActionError(`${skill.name}: ${errorText(e)}`);
+      } finally {
+        setBusyKey(undefined);
+        await rescan();
+      }
+    },
+    [rescan],
+  );
+
+  const undo = useCallback(
+    async (backupId: string, name: string) => {
+      setBusyKey(`undo|${backupId}`);
+      setActionError(undefined);
+      try {
+        const r = await undoRemove(backupId);
+        setDone({ text: restoredSummary(name, r) });
+        setChanged((cur) => new Set(cur).add(r.skillId));
+      } catch (e) {
+        setActionError(`Could not put ${name} back: ${errorText(e)}`);
+      } finally {
+        setBusyKey(undefined);
+        await rescan();
+      }
+    },
+    [rescan],
   );
 
   const fixDrift = useCallback(
@@ -300,6 +339,21 @@ export default function App() {
               {actionError}
             </Problem>
           )}
+          {done && (
+            <Done
+              className="px-8"
+              onDismiss={() => setDone(undefined)}
+              action={
+                done.undo && (
+                  <button type="button" disabled={busyKey !== undefined} onClick={() => done.undo && void undo(done.undo.backupId, done.undo.name)} className={`${btn} h-8`}>
+                    Undo
+                  </button>
+                )
+              }
+            >
+              {done.text}
+            </Done>
+          )}
 
           {scanning && !scan && <p className="px-8 py-6 text-dim">Reading harness folders…</p>}
 
@@ -420,6 +474,7 @@ export default function App() {
                     onHarnessFilter={setHarnessId}
                     onToggle={(skill, harness, on) => void toggle(skill, harness, on)}
                     onConvert={(skill, harness, to) => void convert(skill, harness, to)}
+                    onRemove={(skill) => void remove(skill)}
                   />
                   {visible.length === 0 && (
                     <p className="px-8 py-8 text-dim">

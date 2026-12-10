@@ -222,3 +222,26 @@ export interface SharpenApplied {
   refreshed: string[];
   skippedCopies: string[];
 }
+
+export interface Removed {
+  name: string;
+  /** Pass to `undo_remove` to put the skill back. */
+  backupId: string;
+  removed: string[];
+  /** Copies with local edits, which stay where they are. */
+  leftAlone: string[];
+}
+
+export interface Restored {
+  skillId: string;
+  restored: string[];
+  /** Deployments whose place is now taken by something else. */
+  skipped: string[];
+}
+
+export interface RemovedSkill {
+  backupId: string;
+  name: string;
+  skillId: string;
+  removedAt: string;
+}

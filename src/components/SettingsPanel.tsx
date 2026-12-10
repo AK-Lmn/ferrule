@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { harnessMark } from "../lib/chart";
 import { browseFolder } from "../lib/install";
 import { errorText } from "../lib/manage";
+import { RemovedList } from "./RemovedList";
 import { UpdateCheck } from "./Update";
 import {
   buildSettings,
@@ -322,6 +323,7 @@ export function SettingsPanel({ onDirtyChange, onSaved }: Props) {
       </div>
 
       <div className="pt-8">
+        <RemovedList onRestored={onSaved} />
         <UpdateCheck />
       </div>
     </div>

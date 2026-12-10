@@ -9,6 +9,7 @@ pub mod ledger;
 pub mod library;
 pub mod linker;
 pub mod manage;
+pub mod remove;
 pub mod opencode;
 pub mod matcher;
 pub mod scan;
@@ -102,6 +103,38 @@ async fn convert_skill(skill_id: String, harness_id: String, to: harness::LinkMo
     })
     .await
     .map_err(|e| format!("convert failed: {e}"))?
+}
+
+/// Removes a skill from every harness and deletes its folder, after backing it up.
+#[tauri::command]
+async fn remove_skill(skill_id: String) -> Result<remove::Removed, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (settings, defs) = current(&home)?;
+        remove::remove(&defs, std::path::Path::new(&skill_id), &remove::Paths::for_home(&home, &settings.shared_dir))
+    })
+    .await
+    .map_err(|e| format!("remove failed: {e}"))?
+}
+
+/// Puts a removed skill back from its backup.
+#[tauri::command]
+async fn undo_remove(backup_id: String) -> Result<remove::Restored, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (settings, _) = current(&home)?;
+        remove::undo(&backup_id, &remove::Paths::for_home(&home, &settings.shared_dir))
+    })
+    .await
+    .map_err(|e| format!("undo failed: {e}"))?
+}
+
+/// Backups of removed skills, newest first.
+#[tauri::command]
+async fn list_removed() -> Result<Vec<remove::RemovedSkill>, String> {
+    let home = home()?;
+    let (settings, _) = current(&home)?;
+    remove::list(&remove::Paths::for_home(&home, &settings.shared_dir))
 }
 
 /// Looks up the skills behind a GitHub link without installing anything.
@@ -363,6 +396,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, get_settings_view, save_settings,
             enable_skill,
             disable_skill,
+            remove_skill,
+            undo_remove,
+            list_removed,
             check_skill_updates,
             update_skill,
             convert_skill,
