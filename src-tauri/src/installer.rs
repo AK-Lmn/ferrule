@@ -352,12 +352,12 @@ const CLONE_TIMEOUT: Duration = Duration::from_secs(120);
 static COUNTER: AtomicU32 = AtomicU32::new(0);
 
 /// A checkout in a private temp folder, deleted on drop.
-struct Checkout {
+pub(crate) struct Checkout {
     dir: PathBuf,
 }
 
 impl Checkout {
-    fn root(&self) -> PathBuf {
+    pub(crate) fn root(&self) -> PathBuf {
         self.dir.join("repo")
     }
 }
@@ -397,7 +397,7 @@ fn work_checkout(fetch: &Fetch) -> Result<Checkout, String> {
     Ok(Checkout { dir })
 }
 
-fn clone(fetch: &Fetch, src: &Source) -> Result<Checkout, String> {
+pub(crate) fn clone(fetch: &Fetch, src: &Source) -> Result<Checkout, String> {
     let checkout = work_checkout(fetch)?;
     let log_path = checkout.dir.join("git.log");
     let log = fs::File::create(&log_path).map_err(|e| format!("cannot create a temp file: {e}"))?;
@@ -627,7 +627,7 @@ fn record_source(origin: &Origin, subpath: &str) -> String {
 
 // ---- checks before copying ----
 
-fn check_size(dir: &Path, limits: Limits) -> Result<(), String> {
+pub(crate) fn check_size(dir: &Path, limits: Limits) -> Result<(), String> {
     fn go(dir: &Path, depth: usize, files: &mut usize, bytes: &mut u64, limits: Limits) -> Result<(), String> {
         let too_large = || {
             format!(
@@ -814,6 +814,8 @@ pub fn install(fetch: &Fetch, defs: &[HarnessDef], req: &InstallRequest, paths: 
                 source: record_source(&origin, &skill.subpath),
                 installed_at: sources::now_iso(),
                 content_hash: manage::skill_md_hash(&skill_id)?,
+                tree_hash: linker::tree_hash(&skill_id).ok(),
+                updated_at: None,
             },
         );
         sources::save(paths.sources, &records).map_err(|e| format!("installed the skill but could not record where it came from: {e}"))?;

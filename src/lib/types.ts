@@ -58,6 +58,21 @@ export interface DriftItem {
   destructive: boolean;
 }
 
+export interface UpdateStatus {
+  skillId: string;
+  source: string;
+  state: "up-to-date" | "available" | "unavailable";
+  /** The installed copy was edited here; updating replaces those edits. */
+  localChanges: boolean;
+  message: string | null;
+}
+
+export interface UpdateApplied {
+  skillId: string;
+  refreshed: string[];
+  failed: Array<{ dest: string; error: string }>;
+}
+
 export interface ScanResult {
   harnesses: HarnessInfo[];
   skills: Skill[];

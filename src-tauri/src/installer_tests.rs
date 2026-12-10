@@ -306,6 +306,9 @@ fn the_source_is_recorded_without_touching_the_skill_folder() {
     assert_eq!(records[0].source, "https://github.com/acme/tools/tree/HEAD/skills/pdf");
     assert_eq!(records[0].installed_at.len(), 20);
     assert_eq!(records[0].content_hash.len(), 64);
+    // The whole folder's hash too, so an update check can tell a change upstream from an edit here.
+    assert_eq!(records[0].tree_hash.as_deref(), Some(linker::tree_hash(&fx.shared().join("pdf")).unwrap().as_str()));
+    assert_eq!(records[0].updated_at, None);
     assert!(sources_same(&records[0].skill_id, &fx.shared().join("pdf")));
     let names: Vec<_> = fs::read_dir(fx.shared().join("pdf")).unwrap().map(|e| e.unwrap().file_name()).collect();
     assert_eq!(names.len(), 3, "got {names:?}"); // SKILL.md, tools, references

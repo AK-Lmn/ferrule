@@ -8,11 +8,13 @@ import { CountUp } from "./components/CountUp";
 import { SkillChart } from "./components/SkillChart";
 import { Spread } from "./components/Spread";
 import { UpdateNotice } from "./components/Update";
+import { UpdatesPanel } from "./components/UpdatesPanel";
 import { activeFilters, filterSkills, libraryStats, type FilterKey } from "./lib/library";
 import { checkDrift, forgetDeployment, repairDrift } from "./lib/drift";
 import { convertSkill, disableSkill, enableSkill, errorText } from "./lib/manage";
 import { scanHarnesses } from "./lib/scan";
-import type { DriftItem, HarnessInfo, LinkMode, ScanResult, Skill } from "./lib/types";
+import { checkUpdates, nameFor, updateSkill } from "./lib/updates";
+import type { DriftItem, HarnessInfo, LinkMode, ScanResult, Skill, UpdateStatus } from "./lib/types";
 import { btn, btnDanger, btnPrimary, page } from "./ui";
 
 type Screen = "library" | "settings" | "install" | "auto";
@@ -42,6 +44,10 @@ export default function App() {
   const [busyKey, setBusyKey] = useState<string | undefined>();
   const [drift, setDrift] = useState<DriftItem[]>([]);
   const [driftBusy, setDriftBusy] = useState<string | undefined>();
+  // Update checks download every source repo, so they run only when asked.
+  const [updates, setUpdates] = useState<UpdateStatus[] | undefined>();
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [updateBusy, setUpdateBusy] = useState<string | undefined>();
   const [screen, setScreen] = useState<Screen>("library");
   const [query, setQuery] = useState("");
   const [harnessId, setHarnessId] = useState<string | undefined>();
@@ -121,6 +127,41 @@ export default function App() {
     [rescan],
   );
 
+  const runUpdateCheck = useCallback(async () => {
+    setCheckingUpdates(true);
+    setActionError(undefined);
+    try {
+      setUpdates(await checkUpdates());
+    } catch (e) {
+      setActionError(`Could not check for updates: ${errorText(e)}`);
+    } finally {
+      setCheckingUpdates(false);
+    }
+  }, []);
+
+  const applyUpdate = useCallback(
+    async (status: UpdateStatus, overwriteLocal: boolean) => {
+      const name = nameFor(status.skillId, scan?.skills ?? []);
+      setUpdateBusy(status.skillId);
+      setActionError(undefined);
+      try {
+        const done = await updateSkill(status.skillId, overwriteLocal);
+        setChanged((cur) => new Set(cur).add(status.skillId));
+        setUpdates((cur) => cur?.map((s) => (s.skillId === status.skillId ? { ...s, state: "up-to-date", localChanges: false } : s)));
+        if (done.failed.length > 0) {
+          const list = done.failed.map((f) => `${f.dest} (${f.error})`).join("; ");
+          setActionError(`${name} was updated, but some copies could not be refreshed: ${list}`);
+        }
+      } catch (e) {
+        setActionError(`${name}: ${errorText(e)}`);
+      } finally {
+        setUpdateBusy(undefined);
+        await rescan();
+      }
+    },
+    [rescan, scan],
+  );
+
   const open = useCallback((next: Screen) => {
     setScreen(next);
     setLeaveBlock(undefined);
@@ -158,7 +199,7 @@ export default function App() {
   );
   const stats = scan ? libraryStats(scan) : undefined;
   const filtered = query.trim() !== "" || harnessId !== undefined || onlyDuplicates || onlyInvisible;
-  const working = busyKey !== undefined || driftBusy !== undefined;
+  const working = busyKey !== undefined || driftBusy !== undefined || updateBusy !== undefined || checkingUpdates;
   const library = screen === "library";
   const clearFilters = () => {
     setQuery("");
@@ -210,6 +251,15 @@ export default function App() {
                 className={btn}
               >
                 {scanning ? "Scanning" : "Rescan"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void runUpdateCheck()}
+                disabled={!scan || working}
+                title="Compare skills installed from GitHub with their repos. Nothing is installed until you choose."
+                className={btn}
+              >
+                {checkingUpdates ? "Checking" : "Updates"}
               </button>
               <button type="button" onClick={() => open("auto")} disabled={!scan || working} className={btn}>
                 Auto
@@ -323,6 +373,14 @@ export default function App() {
                   </p>
                 </div>
               )}
+
+              <UpdatesPanel
+                statuses={updates}
+                skills={scan.skills}
+                busyId={updateBusy}
+                onUpdate={(s, overwrite) => void applyUpdate(s, overwrite)}
+                onDismiss={() => setUpdates(undefined)}
+              />
 
               <DriftPanel
                 items={drift}

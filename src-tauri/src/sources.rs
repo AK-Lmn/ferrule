@@ -18,6 +18,13 @@ pub struct Record {
     pub installed_at: String,
     /// sha256 of SKILL.md when it was installed.
     pub content_hash: String,
+    /// `linker::tree_hash` of the whole folder as it came from the source. Missing in records
+    /// written before update checks existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tree_hash: Option<String>,
+    /// UTC time of the last update from the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -98,7 +105,14 @@ mod tests {
     use tempfile::TempDir;
 
     fn rec(id: &str, source: &str) -> Record {
-        Record { skill_id: id.into(), source: source.into(), installed_at: "2026-12-08T00:00:00Z".into(), content_hash: "h".into() }
+        Record {
+            skill_id: id.into(),
+            source: source.into(),
+            installed_at: "2026-12-08T00:00:00Z".into(),
+            content_hash: "h".into(),
+            tree_hash: None,
+            updated_at: None,
+        }
     }
 
     #[test]
@@ -143,6 +157,31 @@ mod tests {
         upsert(&mut records, rec("C:/shared/b", "other"));
         assert_eq!(records.len(), 2);
         assert_eq!(records[0].source, "new");
+    }
+
+    #[test]
+    fn a_file_from_before_folder_hashes_still_loads() {
+        let t = TempDir::new().unwrap();
+        let p = t.path().join("sources.json");
+        let old = r#"{"version":1,"records":[{"skillId":"C:/s/a","source":"https://github.com/o/r","installedAt":"2026-12-08T00:00:00Z","contentHash":"h"}]}"#;
+        fs::write(&p, old).unwrap();
+        let records = load(&p).unwrap();
+        assert_eq!(records[0].tree_hash, None);
+        assert_eq!(records[0].updated_at, None);
+    }
+
+    #[test]
+    fn folder_hash_and_update_time_are_saved_when_set_and_left_out_when_not() {
+        let t = TempDir::new().unwrap();
+        let p = t.path().join("sources.json");
+        let mut with = rec("C:/s/a", "https://github.com/o/r");
+        with.tree_hash = Some("t".into());
+        with.updated_at = Some("2026-12-10T00:00:00Z".into());
+        save(&p, &[with.clone(), rec("C:/s/b", "x")]).unwrap();
+        assert_eq!(load(&p).unwrap()[0], with);
+        let text = fs::read_to_string(&p).unwrap();
+        assert_eq!(text.matches("\"treeHash\"").count(), 1, "{text}");
+        assert_eq!(text.matches("\"updatedAt\"").count(), 1, "{text}");
     }
 
     #[test]

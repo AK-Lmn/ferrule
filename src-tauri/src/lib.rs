@@ -17,6 +17,7 @@ pub mod scanner;
 pub mod sharpen;
 pub mod sources;
 pub mod updater;
+pub mod updates;
 
 use settings::Settings;
 use std::path::PathBuf;
@@ -132,6 +133,35 @@ async fn install_skill(request: installer::InstallRequest) -> Result<installer::
     })
     .await
     .map_err(|e| format!("install failed: {e}"))?
+}
+
+/// Checks every skill installed from GitHub against its repo. Downloads, never installs.
+#[tauri::command]
+async fn check_skill_updates() -> Result<Vec<updates::UpdateStatus>, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let records = sources::load(&sources::default_path(&home))?;
+        Ok(updates::check(&installer::Fetch::github(), &records))
+    })
+    .await
+    .map_err(|e| format!("update check failed: {e}"))?
+}
+
+/// Updates one skill from its repo. Edits made here are only replaced with `overwrite_local`.
+#[tauri::command]
+async fn update_skill(skill_id: String, overwrite_local: bool) -> Result<updates::Applied, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        updates::apply(
+            &installer::Fetch::github(),
+            &skill_id,
+            overwrite_local,
+            &sources::default_path(&home),
+            &ledger::default_path(&home),
+        )
+    })
+    .await
+    .map_err(|e| format!("update failed: {e}"))?
 }
 
 /// The hook program that sits next to the Ferrule app.
@@ -333,6 +363,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![scan_harnesses, get_settings, get_settings_view, save_settings,
             enable_skill,
             disable_skill,
+            check_skill_updates,
+            update_skill,
             convert_skill,
             preview_install,
             install_skill,
