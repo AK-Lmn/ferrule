@@ -14,6 +14,7 @@ pub mod manage;
 pub mod remove;
 pub mod opencode;
 pub mod portable;
+pub mod projects;
 pub mod matcher;
 pub mod scan;
 pub mod settings;
@@ -218,6 +219,32 @@ async fn apply_import(path: String) -> Result<portable::Imported, String> {
     })
     .await
     .map_err(|e| format!("import failed: {e}"))?
+}
+
+/// Every project folder the user added, with the skills inside it.
+#[tauri::command]
+async fn list_projects() -> Result<Vec<projects::ProjectScan>, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || Ok(projects::scan(&projects::load(&projects::default_path(&home))?)))
+        .await
+        .map_err(|e| format!("reading projects failed: {e}"))?
+}
+
+#[tauri::command]
+async fn add_project(dir: String) -> Result<Vec<projects::ProjectScan>, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || Ok(projects::scan(&projects::add(&projects::default_path(&home), &dir)?)))
+        .await
+        .map_err(|e| format!("adding the project failed: {e}"))?
+}
+
+/// Forgets a project folder. Nothing on disk is touched.
+#[tauri::command]
+async fn remove_project(dir: String) -> Result<Vec<projects::ProjectScan>, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || Ok(projects::scan(&projects::remove(&projects::default_path(&home), &dir)?)))
+        .await
+        .map_err(|e| format!("removing the project failed: {e}"))?
 }
 
 /// Looks up the skills behind a GitHub link without installing anything.
@@ -480,6 +507,9 @@ pub fn run() {
             enable_skill,
             disable_skill,
             remove_skill,
+            list_projects,
+            add_project,
+            remove_project,
             export_library,
             preview_import,
             apply_import,

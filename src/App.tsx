@@ -5,6 +5,7 @@ import { InstallPanel } from "./components/InstallPanel";
 import { Done, Problem } from "./components/Notice";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { CountUp } from "./components/CountUp";
+import { ProjectSkills } from "./components/ProjectSkills";
 import { SkillChart } from "./components/SkillChart";
 import { Spread } from "./components/Spread";
 import { UpdateNotice } from "./components/Update";
@@ -539,6 +540,7 @@ export default function App() {
                   )}
                 </>
               )}
+              <ProjectSkills refreshKey={scan} />
             </>
           )}
         </main>

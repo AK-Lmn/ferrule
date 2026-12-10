@@ -287,3 +287,19 @@ export interface Imported {
   items: Array<{ folder: string; ok: boolean; message: string }>;
   rulesAdded: number;
 }
+
+export interface ProjectSkill {
+  name: string;
+  description: string;
+  path: string;
+  /** The folder inside the project, like `.claude/skills`. */
+  place: string;
+  harnesses: string[];
+}
+
+export interface ProjectScan {
+  dir: string;
+  name: string;
+  skills: ProjectSkill[];
+  error: string | null;
+}
