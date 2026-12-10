@@ -1,5 +1,6 @@
 pub mod auto;
 pub mod autoconf;
+pub mod detail;
 pub mod drift;
 pub mod duplicates;
 pub mod harness;
@@ -104,6 +105,21 @@ async fn convert_skill(skill_id: String, harness_id: String, to: harness::LinkMo
     })
     .await
     .map_err(|e| format!("convert failed: {e}"))?
+}
+
+/// SKILL.md, the file list and the install source of one skill.
+#[tauri::command]
+async fn skill_detail(skill_id: String) -> Result<detail::Detail, String> {
+    let home = home()?;
+    tauri::async_runtime::spawn_blocking(move || detail::detail(std::path::Path::new(&skill_id), &sources::default_path(&home)))
+        .await
+        .map_err(|e| format!("reading the skill failed: {e}"))?
+}
+
+/// Opens a skill's folder in Explorer.
+#[tauri::command]
+async fn open_skill_folder(skill_id: String) -> Result<(), String> {
+    detail::open_folder(std::path::Path::new(&skill_id))
 }
 
 /// Removes a skill from every harness and deletes its folder, after backing it up.
@@ -411,6 +427,8 @@ pub fn run() {
             enable_skill,
             disable_skill,
             remove_skill,
+            skill_detail,
+            open_skill_folder,
             resolve_duplicates,
             undo_remove,
             list_removed,

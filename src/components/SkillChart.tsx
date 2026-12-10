@@ -4,6 +4,7 @@ import { duplicateGroupFor, matchParts, skillState } from "../lib/library";
 import { convertOption } from "../lib/toggle";
 import type { DuplicateGroup, HarnessInfo, LinkMode, Skill } from "../lib/types";
 import { btn, btnDanger } from "../ui";
+import { SkillInfo } from "./SkillInfo";
 import { Mark, Tile, toneFill } from "./Tile";
 
 interface Props {
@@ -263,9 +264,7 @@ function Detail(props: {
           </ul>
         </div>
         {skill.description && <p className="max-w-[72ch] whitespace-pre-line text-dim">{skill.description}</p>}
-        <p className="text-dim">
-          Folder <span className="ml-2 break-all font-mono text-[12px] text-ink">{skill.id}</span>
-        </p>
+        <SkillInfo skill={skill} />
         {others.length > 0 && duplicate && (
           <div>
             <h3 className="font-medium">Same {duplicate.matchedBy.join(" and ")} as</h3>

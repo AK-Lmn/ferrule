@@ -252,3 +252,22 @@ export interface Resolved {
   /** Harness ids the kept skill was newly linked into. */
   linked: string[];
 }
+
+export interface SourceRecord {
+  skillId: string;
+  source: string;
+  installedAt: string;
+  contentHash: string;
+  treeHash?: string;
+  updatedAt?: string;
+}
+
+export interface SkillDetail {
+  skillMd: string;
+  /** SKILL.md was longer than the app reads. */
+  truncated: boolean;
+  files: Array<{ path: string; size: number }>;
+  /** Every file, including any past the listed ones. */
+  fileCount: number;
+  source: SourceRecord | null;
+}
