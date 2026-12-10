@@ -87,7 +87,8 @@ fn keeping_a_harness_folder_copy_does_not_delete_it_with_its_twin() {
     linked.sort();
     assert_eq!(linked, ["antigravity", "claude-code"]);
     let records = ledger::load(&fx.paths().ledger).unwrap();
-    assert!(records.iter().all(|r| ledger::same_path(&r.skill_id, &keep.to_string_lossy())));
+    let keep_real = crate::scanner::strip_verbatim(fs::canonicalize(&keep).unwrap());
+    assert!(records.iter().all(|r| ledger::same_skill(&r.skill_id, &keep_real)));
 }
 
 #[test]

@@ -39,7 +39,7 @@ pub fn resolve(defs: &[HarnessDef], keep: &Path, drop: &[PathBuf], paths: &Paths
     }
     let records = ledger::load(&paths.ledger)?;
     let recorded_for = |dest: &Path, skill: &Path| {
-        records.iter().any(|r| ledger::same_path(&r.dest, &dest.to_string_lossy()) && ledger::same_path(&r.skill_id, &skill.to_string_lossy()))
+        records.iter().any(|r| ledger::same_path(&r.dest, &dest.to_string_lossy()) && ledger::same_skill(&r.skill_id, skill))
     };
 
     // Which harnesses hold a dropped copy, and which already hold the kept one.
@@ -71,7 +71,8 @@ pub fn resolve(defs: &[HarnessDef], keep: &Path, drop: &[PathBuf], paths: &Paths
     }
 
     let mut removed = Vec::new();
-    for d in &drops {
+    // Pass each copy as the caller named it, so the backup records the same id the app uses.
+    for d in drop {
         removed.push(remove::remove_keeping(defs, d, paths, Some(&keep_real))?);
     }
     let mut linked = Vec::new();

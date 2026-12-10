@@ -33,6 +33,13 @@ pub fn same_path(a: &str, b: &str) -> bool {
     normalize(a) == normalize(b)
 }
 
+/// True when a recorded skill id names the folder `real` (a canonical path). Also matches a
+/// record written with another spelling of an existing folder, such as an 8.3 short name.
+pub fn same_skill(record: &str, real: &Path) -> bool {
+    same_path(record, &real.to_string_lossy())
+        || fs::canonicalize(record).map(crate::scanner::strip_verbatim).is_ok_and(|p| p == real)
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 struct File {

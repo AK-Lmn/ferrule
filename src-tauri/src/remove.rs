@@ -103,12 +103,12 @@ pub(crate) fn remove_keeping(defs: &[HarnessDef], skill_id: &Path, paths: &Paths
     let name = real.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let tree = linker::tree_hash(&real).map_err(|e| format!("cannot read {}: {e}", real.display()))?;
     let md_hash = manage::skill_md_hash(&real)?;
-    let real_str = real.to_string_lossy().into_owned();
-    let is_this = |s: &str| ledger::same_path(s, &real_str) || ledger::same_path(s, &skill_id.to_string_lossy());
+    // Only valid while the folder exists: a record in another spelling is matched by resolving it.
+    let is_this = |s: &str| ledger::same_path(s, &skill_id.to_string_lossy()) || ledger::same_skill(s, &real);
 
     // Load both record files first, so a corrupt one stops the removal before anything changes.
-    let mut ledger_records = ledger::load(&paths.ledger)?;
-    let mut source_records = sources::load(&paths.sources)?;
+    let ledger_records = ledger::load(&paths.ledger)?;
+    let source_records = sources::load(&paths.sources)?;
 
     let in_shared = fs::canonicalize(&paths.shared).map(strip_verbatim).is_ok_and(|s| real.parent() == Some(s.as_path()));
     let mut known = in_shared;
@@ -166,14 +166,17 @@ pub(crate) fn remove_keeping(defs: &[HarnessDef], skill_id: &Path, paths: &Paths
         let _ = fs::remove_dir_all(&backup);
         return Err(format!("cannot back up {}: {e}. Nothing was removed.", real.display()));
     }
+    // Sort the records now: once the folder is gone, other spellings of it can no longer be resolved.
+    let (mine_ledger, other_ledger): (Vec<_>, Vec<_>) = ledger_records.into_iter().partition(|r| is_this(&r.skill_id));
+    let (mine_sources, other_sources): (Vec<_>, Vec<_>) = source_records.into_iter().partition(|r| is_this(&r.skill_id));
     let manifest = Manifest {
         version: 1,
         name: name.clone(),
-        skill_id: real_str.clone(),
+        skill_id: skill_id.to_string_lossy().into_owned(),
         removed_at: sources::now_iso(),
         deployments: deployments.clone(),
-        ledger: ledger_records.iter().filter(|r| is_this(&r.skill_id)).cloned().collect(),
-        source: source_records.iter().find(|r| is_this(&r.skill_id)).cloned(),
+        ledger: mine_ledger,
+        source: mine_sources.into_iter().next(),
     };
     let json = serde_json::to_string_pretty(&manifest).map_err(|e| format!("cannot write the backup manifest: {e}"))?;
     if let Err(e) = fs::write(backup.join(MANIFEST), json) {
@@ -190,10 +193,8 @@ pub(crate) fn remove_keeping(defs: &[HarnessDef], skill_id: &Path, paths: &Paths
     fs::remove_dir_all(&real)
         .map_err(|e| format!("cannot delete {}: {e}. The backup is kept as {backup_id}.", real.display()))?;
 
-    ledger_records.retain(|r| !is_this(&r.skill_id));
-    source_records.retain(|r| !is_this(&r.skill_id));
-    ledger::save(&paths.ledger, &ledger_records)?;
-    sources::save(&paths.sources, &source_records)?;
+    ledger::save(&paths.ledger, &other_ledger)?;
+    sources::save(&paths.sources, &other_sources)?;
 
     Ok(Removed { name, backup_id, removed, left_alone })
 }
