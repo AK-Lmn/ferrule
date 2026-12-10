@@ -73,6 +73,10 @@ pub fn scan_defs(defs: Vec<HarnessDef>) -> ScanResult {
             }
         }
 
+        // A harness with no global skills folder, like Paseo, is installed if its data folder is there.
+        if def.skills_dir.is_none() && def.install_marker.as_deref().is_some_and(Path::is_dir) {
+            detected = true;
+        }
         harnesses.push(info_for(&def, detected, skill_count, errors));
     }
 
@@ -193,12 +197,31 @@ mod tests {
     }
 
     #[test]
-    fn paseo_has_no_folder_and_is_never_detected() {
+    fn paseo_without_its_data_folder_is_not_detected() {
         let home = TempDir::new().unwrap();
         let r = scan_all(home.path());
         let p = info(&r, "paseo");
         assert_eq!(p.skills_dir, None);
         assert!(!p.detected);
+    }
+
+    #[test]
+    fn paseo_is_detected_from_its_data_folder_though_it_has_no_skills_folder() {
+        let home = TempDir::new().unwrap();
+        fs::create_dir_all(home.path().join(".paseo")).unwrap();
+        let r = scan_all(home.path());
+        let p = info(&r, "paseo");
+        assert_eq!(p.skills_dir, None);
+        assert!(p.detected);
+        assert_eq!(p.skill_count, 0);
+        assert!(p.error.is_none());
+    }
+
+    #[test]
+    fn a_harness_with_a_folder_still_needs_that_folder_to_be_detected() {
+        let home = TempDir::new().unwrap();
+        fs::create_dir_all(home.path().join(".claude")).unwrap();
+        assert!(!info(&scan_all(home.path()), "claude-code").detected);
     }
 
     #[test]

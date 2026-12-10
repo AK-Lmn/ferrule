@@ -98,7 +98,7 @@ pub fn registry(home: &Path) -> Vec<HarnessDef> {
             supports_hooks: HookSupport::No,
             link_mode: LinkMode::Junction,
             note: Some("No global skills folder. It reads .agents/skills inside each project."),
-            install_marker: None,
+            install_marker: at(&[".paseo"]),
         },
         HarnessDef {
             id: "agents",
@@ -191,6 +191,11 @@ mod tests {
         let p = get("paseo");
         assert_eq!(p.skills_dir, None);
         assert!(p.note.is_some(), "paseo should explain why it has no folder");
+    }
+
+    #[test]
+    fn paseo_is_found_by_its_data_folder() {
+        assert_eq!(get("paseo").install_marker, Some(Path::new("H").join(".paseo")));
     }
 
     #[test]
