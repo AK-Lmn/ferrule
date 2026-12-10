@@ -58,7 +58,7 @@ fn the_dropped_copy_goes_and_its_harness_gets_the_kept_one() {
     fx.deploy(&keep, "claude-code");
     let drop = fx.skill(&fx.dir_of("codex"), "pdf", "same");
 
-    let done = resolve(&fx.defs, &keep, &[drop.clone()], &fx.paths()).unwrap();
+    let done = resolve(&fx.defs, &keep, std::slice::from_ref(&drop), &fx.paths()).unwrap();
 
     let codex = fx.dir_of("codex").join("pdf");
     assert_eq!(kind_of(&codex).unwrap(), LinkKind::Junction);
@@ -77,7 +77,7 @@ fn keeping_a_harness_folder_copy_does_not_delete_it_with_its_twin() {
     fx.deploy(&drop, "antigravity");
     let keep = fx.skill(&fx.dir_of("codex"), "pdf", "same");
 
-    let done = resolve(&fx.defs, &keep, &[drop.clone()], &fx.paths()).unwrap();
+    let done = resolve(&fx.defs, &keep, std::slice::from_ref(&drop), &fx.paths()).unwrap();
 
     assert!(keep.join("SKILL.md").is_file(), "the kept skill must survive");
     assert!(!drop.exists());
@@ -96,7 +96,7 @@ fn a_duplicate_under_another_folder_name_is_replaced_by_the_kept_name() {
     let keep = fx.skill(&fx.p().join(".skills"), "pdf", "same");
     let drop = fx.skill(&fx.dir_of("claude-code"), "pdf-old", "same");
 
-    resolve(&fx.defs, &keep, &[drop.clone()], &fx.paths()).unwrap();
+    resolve(&fx.defs, &keep, std::slice::from_ref(&drop), &fx.paths()).unwrap();
 
     assert!(!drop.exists());
     assert!(resolves_to(&fx.dir_of("claude-code").join("pdf"), &keep));
@@ -122,7 +122,7 @@ fn a_different_skill_in_the_way_stops_everything_before_any_change() {
     let drop = fx.skill(&fx.dir_of("codex"), "pdf-old", "same");
     let blocker = fx.skill(&fx.dir_of("codex"), "pdf", "an unrelated skill");
 
-    let err = resolve(&fx.defs, &keep, &[drop.clone()], &fx.paths()).unwrap_err();
+    let err = resolve(&fx.defs, &keep, std::slice::from_ref(&drop), &fx.paths()).unwrap_err();
 
     assert!(err.contains("Codex"), "got: {err}");
     assert!(drop.join("SKILL.md").is_file());
@@ -134,6 +134,6 @@ fn keeping_one_of_the_dropped_or_nothing_to_drop_is_refused() {
     let fx = Fx::new(&[".claude"]);
     let keep = fx.skill(&fx.p().join(".skills"), "pdf", "same");
     assert!(resolve(&fx.defs, &keep, &[], &fx.paths()).is_err());
-    assert!(resolve(&fx.defs, &keep, &[keep.clone()], &fx.paths()).is_err());
+    assert!(resolve(&fx.defs, &keep, std::slice::from_ref(&keep), &fx.paths()).is_err());
     assert!(keep.join("SKILL.md").is_file());
 }
