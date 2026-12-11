@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSettings, changedKeys, isAbsolutePath, isDirty, modeWarning, toDraft, validateDraft } from "./settings";
+import { addCustom, buildSettings, changedKeys, customId, isAbsolutePath, isDirty, modeWarning, toDraft, validateDraft } from "./settings";
 import type { HarnessSetting, SettingsView } from "./types";
 
 const h = (id: string, dir: string | null, mode: HarnessSetting["defaultLinkMode"] = "junction"): HarnessSetting => ({
@@ -11,7 +11,7 @@ const h = (id: string, dir: string | null, mode: HarnessSetting["defaultLinkMode
 });
 
 const view = (over: Partial<SettingsView["settings"]> = {}): SettingsView => ({
-  settings: { sharedDir: "C:\\Users\\k\\.skills", harnessOverrides: {}, linkModeOverrides: {}, ...over },
+  settings: { sharedDir: "C:\\Users\\k\\.skills", harnessOverrides: {}, linkModeOverrides: {}, customHarnesses: [], ...over },
   defaultSharedDir: "C:\\Users\\k\\.skills",
   harnesses: [
     h("claude-code", "C:\\Users\\k\\.claude\\skills"),
@@ -49,7 +49,7 @@ describe("toDraft", () => {
 describe("buildSettings", () => {
   it("stores nothing for harnesses left at their defaults", () => {
     const v = view();
-    expect(buildSettings(toDraft(v), v)).toEqual({ sharedDir: "C:\\Users\\k\\.skills", harnessOverrides: {}, linkModeOverrides: {} });
+    expect(buildSettings(toDraft(v), v)).toEqual({ sharedDir: "C:\\Users\\k\\.skills", harnessOverrides: {}, linkModeOverrides: {}, customHarnesses: [] });
   });
 
   it("stores only what differs, trimmed", () => {
@@ -63,6 +63,7 @@ describe("buildSettings", () => {
       sharedDir: "D:\\store",
       harnessOverrides: { codex: "D:\\my-codex", paseo: "E:\\paseo-skills" },
       linkModeOverrides: { "claude-code": "copy" },
+      customHarnesses: [],
     });
   });
 
@@ -170,5 +171,62 @@ describe("changedKeys", () => {
     const d = toDraft(v);
     d.harnesses.paseo.dir = "D:\\paseo";
     expect([...changedKeys(d, v)]).toEqual(["paseo"]);
+  });
+});
+describe("harnesses you add", () => {
+  const zed = { id: "custom-zed", displayName: "Zed", skillsDir: "D:\\zed\\skills", linkMode: "junction" as const };
+
+  it("makes an id from the name that cannot clash with a built-in one", () => {
+    expect(customId("Zed Editor", [])).toBe("custom-zed-editor");
+    expect(customId("  ", [])).toBe("custom-harness");
+    expect(customId("Zed", ["custom-zed"])).toBe("custom-zed-2");
+    expect(customId("Ünïcode!", [])).toBe("custom-unicode");
+  });
+
+  it("starts from the saved ones and saves them back unchanged", () => {
+    const v = view({ customHarnesses: [zed] });
+    const d = toDraft(v);
+    expect(d.custom).toEqual([zed]);
+    expect(buildSettings(d, v).customHarnesses).toEqual([zed]);
+    expect(isDirty(d, v)).toBe(false);
+  });
+
+  it("a new one gets its id from its name when saved", () => {
+    const v = view();
+    const d = addCustom(toDraft(v));
+    d.custom[0] = { ...d.custom[0], displayName: " My Tool ", skillsDir: " D:\\tool\\skills " };
+    expect(buildSettings(d, v).customHarnesses).toEqual([
+      { id: "custom-my-tool", displayName: "My Tool", skillsDir: "D:\\tool\\skills", linkMode: "junction" },
+    ]);
+    expect(isDirty(d, v)).toBe(true);
+    expect(changedKeys(d, v).has("custom")).toBe(true);
+  });
+
+  it("a saved one keeps its id when renamed, so its records still match", () => {
+    const v = view({ customHarnesses: [zed] });
+    const d = toDraft(v);
+    d.custom[0] = { ...d.custom[0], displayName: "Zed Preview" };
+    expect(buildSettings(d, v).customHarnesses[0].id).toBe("custom-zed");
+  });
+
+  it("removing one is a change", () => {
+    const v = view({ customHarnesses: [zed] });
+    expect(isDirty({ ...toDraft(v), custom: [] }, v)).toBe(true);
+  });
+
+  it("needs a name and a full folder path", () => {
+    const v = view();
+    const d = addCustom(toDraft(v));
+    const errors = validateDraft(d, v);
+    expect(errors["custom:0:name"]).toMatch(/name/i);
+    expect(errors["custom:0:dir"]).toMatch(/full path/i);
+  });
+
+  it("refuses a folder another harness or the shared copy already uses", () => {
+    const v = view();
+    for (const taken of ["C:\\Users\\k\\.claude\\skills", "c:/users/k/.skills/", "D:\\zed\\skills"]) {
+      const d = { ...toDraft(v), custom: [zed, { ...zed, id: "", displayName: "Other", skillsDir: taken }] };
+      expect(validateDraft(d, v)["custom:1:dir"], taken).toMatch(/same folder/i);
+    }
   });
 });

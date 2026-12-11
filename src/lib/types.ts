@@ -89,6 +89,16 @@ export interface Settings {
   harnessOverrides: Record<string, string>;
   /** Harness id -> sync mode. Only differences from the default are stored. */
   linkModeOverrides: Record<string, LinkMode>;
+  /** Harnesses the user added by pointing at a folder. */
+  customHarnesses: CustomHarness[];
+}
+
+/** A harness the user added. The id is `custom-` plus a slug and never changes once saved. */
+export interface CustomHarness {
+  id: string;
+  displayName: string;
+  skillsDir: string;
+  linkMode: LinkMode;
 }
 
 export interface HarnessSetting {

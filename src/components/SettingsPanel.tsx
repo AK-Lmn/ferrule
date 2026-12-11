@@ -6,6 +6,7 @@ import { MoveLibrary } from "./MoveLibrary";
 import { RemovedList } from "./RemovedList";
 import { UpdateCheck } from "./Update";
 import {
+  addCustom,
   buildSettings,
   changedKeys,
   getSettingsView,
@@ -19,7 +20,7 @@ import {
 import type { HarnessSetting, LinkMode, SettingsView } from "../lib/types";
 import { Problem } from "./Notice";
 import { Mark, toneFill } from "./Tile";
-import { btn, btnPrimary, fieldMono, heading, label, link, section } from "../ui";
+import { btn, btnPrimary, field, fieldMono, heading, label, link, section } from "../ui";
 
 interface Props {
   /** Told on every edit whether there are unsaved changes, so the header's Back can ask first. */
@@ -40,7 +41,15 @@ function Unsaved() {
 }
 
 /** The three sync modes as one control. The ink block slides to the chosen mode. */
-function ModeSwitch({ harness, value, onChange }: { harness: HarnessSetting; value: LinkMode; onChange: (m: LinkMode) => void }) {
+function ModeSwitch({
+  harness,
+  value,
+  onChange,
+}: {
+  harness: Pick<HarnessSetting, "id" | "displayName">;
+  value: LinkMode;
+  onChange: (m: LinkMode) => void;
+}) {
   const at = Math.max(0, MODES.findIndex((m) => m.value === value));
   return (
     <fieldset className="min-w-0">
@@ -155,6 +164,9 @@ export function SettingsPanel({ onDirtyChange, onSaved }: Props) {
   };
   const editHarness = (id: string, change: Partial<Draft["harnesses"][string]>) =>
     edit({ ...draft, harnesses: { ...draft.harnesses, [id]: { ...draft.harnesses[id], ...change } } });
+  const editCustom = (i: number, change: Partial<Draft["custom"][number]>) =>
+    edit({ ...draft, custom: draft.custom.map((c, j) => (j === i ? { ...c, ...change } : c)) });
+  const removeCustom = (i: number) => edit({ ...draft, custom: draft.custom.filter((_, j) => j !== i) });
 
   const browse = async (apply: (dir: string) => void) => {
     setBrowseError(undefined);
@@ -290,6 +302,91 @@ export function SettingsPanel({ onDirtyChange, onSaved }: Props) {
             );
           })}
         </ul>
+      </section>
+
+      <section className={section}>
+        <h2 className={`${heading} flex items-center gap-2`}>
+          Harnesses you added
+          {changed.has("custom") && <Unsaved />}
+        </h2>
+        <p className="mt-1 max-w-[72ch] text-dim">
+          For a tool Ferrule does not know yet. Give it a name and the folder it reads skills from, and it gets a column like
+          the others once that folder exists. Ferrule only writes inside that folder, and only when you turn a skill on there. Removing one hides its column and deletes nothing.
+        </p>
+        {draft.custom.length > 0 && (
+          <ul className="mt-4 border-t border-rule">
+            {draft.custom.map((c, i) => {
+              const key = c.id || `new-${i}`;
+              const nameError = errors[`custom:${i}:name`];
+              const dirError = errors[`custom:${i}:dir`];
+              const mark = c.displayName.trim() ? harnessMark(c.id || "custom", c.displayName) : { symbol: "", tone: "other" as const };
+              const shownName = c.displayName.trim() || "this harness";
+              return (
+                <li
+                  key={key}
+                  className="grid items-start gap-x-6 gap-y-3 border-b border-rule py-4 md:grid-cols-[180px_minmax(0,1fr)_minmax(0,240px)]"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span aria-hidden className={`flex size-9 shrink-0 items-center justify-center ${toneFill[mark.tone]}`}>
+                      <Mark id={c.id || "custom"} symbol={mark.symbol} className="size-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <label htmlFor={`custom-name-${i}`} className="sr-only">
+                        Name
+                      </label>
+                      <input
+                        id={`custom-name-${i}`}
+                        value={c.displayName}
+                        placeholder="Name"
+                        aria-invalid={nameError ? true : undefined}
+                        aria-describedby={nameError ? `custom-name-${i}-error` : undefined}
+                        onChange={(e) => editCustom(i, { displayName: e.target.value })}
+                        className={field}
+                      />
+                      {nameError && (
+                        <p id={`custom-name-${i}-error`} className="mt-1 text-problem">
+                          {nameError}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <label htmlFor={`custom-dir-${i}`} className="sr-only">
+                      {shownName} skills folder
+                    </label>
+                    <FolderField
+                      id={`custom-dir-${i}`}
+                      label={`the ${shownName} skills folder`}
+                      value={c.skillsDir}
+                      placeholder={"D:\\tools\\my-agent\\skills"}
+                      error={dirError}
+                      onChange={(v) => editCustom(i, { skillsDir: v })}
+                      onBrowse={() => void browse((dir) => editCustom(i, { skillsDir: dir }))}
+                    />
+                    {dirError && (
+                      <p id={`custom-dir-${i}-error`} className="mt-1 text-problem">
+                        {dirError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <ModeSwitch
+                      harness={{ id: key, displayName: shownName }}
+                      value={c.linkMode}
+                      onChange={(linkMode) => editCustom(i, { linkMode })}
+                    />
+                    <button type="button" onClick={() => removeCustom(i)} className={`${link} mt-1.5`}>
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <button type="button" onClick={() => edit(addCustom(draft))} className={`${btn} mt-4`}>
+          Add a harness
+        </button>
       </section>
 
       {saveError && (
