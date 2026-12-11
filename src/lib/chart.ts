@@ -29,6 +29,15 @@ export function harnessMark(id: string, displayName: string): HarnessMark {
   return KNOWN[id] ?? { symbol: twoLetters(displayName) ?? twoLetters(id) ?? "?", tone: "other" };
 }
 
+/**
+ * The harness columns the chart shows: every harness on this PC, plus any harness that is not
+ * installed but still holds a skill. A harness Ferrule knows about but the user never installed
+ * would only be a greyed-out column.
+ */
+export function chartColumns(harnesses: readonly HarnessInfo[], skills: readonly Skill[]): HarnessInfo[] {
+  return harnesses.filter((h) => h.detected || skills.some((s) => s.deployments.some((d) => d.harnessId === h.id)));
+}
+
 /** What one cell of the chart shows. */
 export type CellKind = "link" | "copy" | "home" | "off" | "legacy" | "unavailable";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellKind, cellLabel, gridStep, harnessMark, placements } from "./chart";
+import { cellKind, cellLabel, chartColumns, gridStep, harnessMark, placements } from "./chart";
 import type { Deployment, HarnessInfo, Skill } from "./types";
 
 const harness = (id: string, skillsDir: string | null = `C:/h/${id}`): HarnessInfo => ({
@@ -154,5 +154,25 @@ describe("cellLabel", () => {
     );
     expect(cellLabel("home", "Codex")).toBe("This skill's own folder is in Codex, so it cannot be turned off here.");
     expect(cellLabel("unavailable", "Paseo")).toBe("Paseo has no global skills folder.");
+  });
+});
+
+describe("chartColumns", () => {
+  const missing = (id: string): HarnessInfo => ({ ...harness(id), detected: false });
+
+  it("keeps installed harnesses in their order", () => {
+    const hs = [harness("a"), harness("b")];
+    expect(chartColumns(hs, []).map((h) => h.id)).toEqual(["a", "b"]);
+  });
+
+  it("drops a harness that is not on this PC and holds no skills", () => {
+    const hs = [harness("a"), missing("cursor"), harness("b")];
+    expect(chartColumns(hs, []).map((h) => h.id)).toEqual(["a", "b"]);
+  });
+
+  it("keeps a missing harness that still has a skill in it, so nothing on disk is hidden", () => {
+    const hs = [harness("a"), missing("cursor")];
+    const skills = [skill("pdf", [dep("cursor", { legacy: true })])];
+    expect(chartColumns(hs, skills).map((h) => h.id)).toEqual(["a", "cursor"]);
   });
 });

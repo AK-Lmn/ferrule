@@ -10,6 +10,7 @@ import { SkillChart } from "./components/SkillChart";
 import { Spread } from "./components/Spread";
 import { UpdateNotice } from "./components/Update";
 import { UpdatesPanel } from "./components/UpdatesPanel";
+import { chartColumns } from "./lib/chart";
 import { activeFilters, filterSkills, libraryStats, type FilterKey } from "./lib/library";
 import { checkDrift, forgetDeployment, repairDrift } from "./lib/drift";
 import { convertSkill, disableSkill, enableSkill, errorText } from "./lib/manage";
@@ -516,7 +517,7 @@ export default function App() {
               ) : (
                 <>
                   <SkillChart
-                    harnesses={scan.harnesses}
+                    harnesses={chartColumns(scan.harnesses, scan.skills)}
                     skills={visible}
                     allSkills={scan.skills}
                     duplicates={scan.duplicates}
