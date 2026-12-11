@@ -19,6 +19,9 @@
   --color-el-pa: #e0a82e;
   --color-el-sh: #5f6672;
   --color-el-other: #3b3f47;
+  /* Text on a family fill. Fixed in both themes: white on every family colour, ink on Paseo Yellow. */
+  --color-on-el: #ffffff;
+  --color-on-pa: #17191e;
 
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
@@ -58,6 +61,28 @@
       opacity: 0;
     }
   }
+}
+
+/* Chart paper at night: warm graphite, raised surfaces a step lighter, the same family hues
+   lifted so each still reads as a solid mark. palette.test.ts checks every pairing. */
+[data-theme="dark"] {
+  --color-ground: #181816;
+  --color-raised: #22221f;
+  --color-rule: #34342f;
+  --color-rule-strong: #57574f;
+  --color-ink: #ecebe5;
+  --color-ink-hover: #d3d2cb;
+  --color-dim: #a6a59c;
+  --color-problem: #f2806e;
+  --color-problem-soft: #371d18;
+
+  --color-el-cc: #d9572f;
+  --color-el-cx: #4a82dc;
+  --color-el-oc: #2f9a74;
+  --color-el-ag: #cf5590;
+  --color-el-pa: #e0a82e;
+  --color-el-sh: #7b8290;
+  --color-el-other: #6b707b;
 }
 
 html,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { harnessMark } from "../lib/chart";
 import { browseFolder } from "../lib/install";
 import { errorText } from "../lib/manage";
+import { AppearancePicker } from "./AppearancePicker";
 import { MoveLibrary } from "./MoveLibrary";
 import { RemovedList } from "./RemovedList";
 import { UpdateCheck } from "./Update";
@@ -421,6 +422,7 @@ export function SettingsPanel({ onDirtyChange, onSaved }: Props) {
       </div>
 
       <div className="pt-8">
+        <AppearancePicker />
         <MoveLibrary harnessName={(id) => view.harnesses.find((h) => h.id === id)?.displayName ?? id} onImported={onSaved} />
         <RemovedList onRestored={onSaved} />
         <UpdateCheck />

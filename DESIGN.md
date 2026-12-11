@@ -18,6 +18,8 @@ colors:
   el-pa: "#e0a82e"
   el-sh: "#5f6672"
   el-other: "#3b3f47"
+  on-el: "#ffffff"
+  on-pa: "#17191e"
 typography:
   display:
     fontFamily: "Segoe UI Variable Display, Segoe UI, system-ui, sans-serif"
@@ -166,13 +168,13 @@ The library is a wall chart of elements. Each harness is an element with a two-l
 
 The material is chart paper. A warm off-white ground, white for anything raised or selected, one-pixel rules, near-black ink and a single dim grey carry everything that is not a harness. Colour belongs to the harnesses and to problems; nothing else is tinted. There are no corners, no shadows and no boxes around groups. Sections are separated by a rule above them, and status is coloured text.
 
-The system refuses the dark developer dashboard: near-black canvas, neon accent, tracked monospace capitals, metric cards and boxed panels. Monospace appears only where the content is literally a path or folder name.
+Dark mode is the same chart at night: warm graphite paper, raised surfaces a step lighter than the ground, and the same family hues lifted so each still reads as a solid mark. It follows the Windows app setting unless Settings > Appearance picks Light or Dark. The system refuses the developer dashboard in either theme: neon accent, glow, tracked monospace capitals, metric cards and boxed panels. Monospace appears only where the content is literally a path or folder name.
 
 Key Characteristics:
 - Chart paper ground, white raised surfaces, one-pixel rules, three neutral text values.
 - One family colour per harness, used for its symbol tile and its filled cells.
 - Square everything: zero radius on every control, tile and cell.
-- Flat: depth comes from white against the ground and from a heavy ink rule. There are no shadows.
+- Flat: depth comes from a raised surface against the ground and from a heavy ink rule. There are no shadows.
 - Status is a coloured word, and every colour mark also has a shape or a word.
 - Segoe UI Variable throughout, with the Display optical size for symbols, numbers and headings.
 
@@ -196,10 +198,13 @@ A quiet paper-and-ink neutral set carrying a row of saturated element colours th
 - Strong Hairline (rule-strong): hovered field borders, the resting underline on summary filter toggles, and the scrollbar thumb.
 - Dim Grey (dim): descriptions, secondary words in the summary line, column names, placeholders and the Invisible flag.
 
+### Dark
+The dark palette overrides every token above except the two text-on-fill colours. Ground #181816, raised #22221f, rule #34342f, rule-strong #57574f, ink #ecebe5, ink-hover #d3d2cb, dim #a6a59c, problem #f2806e, problem-soft #371d18. The family keeps its hues, lifted where the light value would sink into the ground: el-cc #d9572f, el-cx #4a82dc, el-oc #2f9a74, el-ag #cf5590, el-pa #e0a82e, el-sh #7b8290, el-other #6b707b. Because ink and raised swap in the dark palette, a family fill never takes them for its text. It takes On Fill (on-el), white in both themes, or On Paseo (on-pa), ink in both themes. palette.test.mjs checks every text and fill pairing in both palettes.
+
 ### Named Rules
 The Element Rule. A family colour appears only in its own harness column, as its head tile and its filled cells, and in the sample marks of the chart key. It never marks a button, a heading or a status word, so a block of colour always means "this skill is in this harness".
 
-The Paseo Rule. Paseo Yellow fails contrast as text on the ground, so it is only ever a fill with ink text on it. Every head symbol keeps a filled tile for the same reason.
+The Paseo Rule. Paseo Yellow fails contrast as text on the light ground, so it is only ever a fill with On Paseo text on it. Every head symbol keeps a filled tile for the same reason.
 
 The Shape Too Rule. No state is colour alone. On, copy, own folder, off and old folder differ in fill, notch, base bar, outline and strike, and flags are words.
 
@@ -239,10 +244,10 @@ Spacing steps are 4, 8, 12, 16, 24 and 32px. Controls in the top bar sit 8px apa
 
 ## Elevation & Depth
 
-The system is flat. There are no shadows anywhere. Depth is conveyed by tone and rule weight alone: white surfaces sit on the paper ground, the sticky column head is separated from the rows by a 2px ink rule, and rows are separated by one-pixel hairlines.
+The system is flat. There are no shadows anywhere. Depth is conveyed by tone and rule weight alone: raised surfaces sit on the paper ground (white in light, a lighter graphite in dark), the sticky column head is separated from the rows by a 2px ink rule, and rows are separated by one-pixel hairlines.
 
 ### Named Rules
-The Paper Rule. Raising something means turning it white. Hover, an open row and a pressed column all use Raised White on Chart Paper, never a shadow or a coloured tint. Text selection is a light ink tint.
+The Paper Rule. Raising something means turning it Raised: white in light, a step lighter in dark. Hover, an open row and a pressed column all use Raised White on Chart Paper, never a shadow or a coloured tint. Text selection is a light ink tint.
 
 ## Shapes
 
@@ -301,7 +306,7 @@ A full-width Problem Wash band with the title in semibold Problem Red and the me
 - Do keep every corner at 0px and every rule at one pixel, with the single 2px ink rule under the column head.
 - Do give each harness one fixed column (72px, 64px below 960px) and keep its colour inside that column.
 - Do pair every colour state with a shape or a word, following the cell vocabulary of fill, notch, base bar, outline and strike.
-- Do put ink text on Paseo Yellow and white text on every other family fill.
+- Do put On Paseo text on Paseo Yellow and On Fill text on every other family fill, in both themes.
 - Do raise things by turning them white on the paper ground.
 - Do write status as 12px semibold coloured words.
 - Do use mono only for paths and folder names.
@@ -312,6 +317,6 @@ A full-width Problem Wash band with the title in semibold Problem Red and the me
 - Don't box groups or nest boxes; use a rule above or between instead.
 - Don't use a family colour on buttons, headings, status words or focus.
 - Don't draw a coloured inset or side bar to mark a row; the changed marker is the word Changed.
-- Don't use tracked capitals, monospace labels, glow or a dark canvas.
+- Don't use tracked capitals, monospace labels, glow, or a near-black canvas with a neon accent.
 - Don't put Paseo Yellow on the ground as text.
 - Don't add a second primary button to a screen.

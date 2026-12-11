@@ -5,6 +5,23 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ferrule</title>
+    <script>
+      // Sets light or dark before the first paint. Mirrors src/lib/theme.ts; theme.test.ts runs it.
+      (function () {
+        var saved = null;
+        try {
+          saved = window.localStorage.getItem("ferrule.appearance");
+        } catch (e) {}
+        var systemDark = false;
+        try {
+          systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        } catch (e) {}
+        var theme = saved === "dark" || (saved !== "light" && systemDark) ? "dark" : "light";
+        var root = document.documentElement;
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+      })();
+    </script>
   </head>
 
   <body>

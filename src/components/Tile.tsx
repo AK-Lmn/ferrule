@@ -3,13 +3,13 @@ import { harnessLogo } from "../lib/logos";
 
 /** Filled background and text colour per harness family. Paseo's yellow takes ink for contrast. */
 export const toneFill: Record<MarkTone, string> = {
-  cc: "bg-el-cc text-raised",
-  cx: "bg-el-cx text-raised",
-  oc: "bg-el-oc text-raised",
-  ag: "bg-el-ag text-raised",
-  pa: "bg-el-pa text-ink",
-  sh: "bg-el-sh text-raised",
-  other: "bg-el-other text-raised",
+  cc: "bg-el-cc text-on-el",
+  cx: "bg-el-cx text-on-el",
+  oc: "bg-el-oc text-on-el",
+  ag: "bg-el-ag text-on-el",
+  pa: "bg-el-pa text-on-pa",
+  sh: "bg-el-sh text-on-el",
+  other: "bg-el-other text-on-el",
 };
 
 /** A harness's one-colour logo in currentColor, or its two letters when Ferrule has no logo for it. */
