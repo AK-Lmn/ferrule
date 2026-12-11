@@ -70,7 +70,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Wrapper tests
-        run: npx vitest run npm
+        run: pnpm exec vitest run npm
 
       - name: Publish
         working-directory: npm
@@ -78,6 +78,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
+          name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")
           args="--access public"
           if [ "$PRERELEASE" = "true" ]; then args="$args --tag next"; fi
@@ -85,8 +86,8 @@ jobs:
             npm publish --dry-run $args
             exit 0
           fi
-          if npm view "ferrule@$version" version >/dev/null 2>&1; then
-            echo "::notice::ferrule@$version is already on npm, so there is nothing to publish."
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "::notice::$name@$version is already on npm, so there is nothing to publish."
             exit 0
           fi
           npm publish $args
