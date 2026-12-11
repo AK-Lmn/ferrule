@@ -44,11 +44,17 @@ describe("windows job", () => {
   });
   it("runs the frontend and Rust tests before building", () => {
     const build = at(/pnpm build:app/);
-    for (const re of [/pnpm test/, /tsc --noEmit/, /cargo test --lib/]) {
+    for (const re of [/pnpm test/, /pnpm typecheck/, /cargo test --lib/]) {
       const i = at(re);
       expect(i, String(re)).toBeGreaterThanOrEqual(0);
       expect(i, String(re)).toBeLessThan(build);
     }
+  });
+  it("type checks through pnpm, whose typecheck script runs tsc", () => {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    expect(pkg.scripts.typecheck).toBe("tsc --noEmit");
+    // npx stopped resolving pnpm's tsc shim on the Windows runner with npm 11.21.
+    expect(runs.some((r) => /\bnpx\b/.test(r))).toBe(false);
   });
   it("builds only the per-user NSIS installer", () => {
     const build = runs[at(/pnpm build:app/)];
