@@ -416,3 +416,72 @@ fn help_documents_the_write_commands() {
         assert!(out.stdout.contains(word), "help is missing {word}: {}", out.stdout);
     }
 }
+
+// ---- The Ferrule skill (skills/ferrule/SKILL.md) -------------------------------------------
+
+/// Every `ferrule-cli ...` line in the skill's code blocks, as arguments.
+fn skill_examples() -> Vec<Vec<String>> {
+    let text = include_str!("../../skills/ferrule/SKILL.md");
+    let mut in_code = false;
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if line.trim_start().starts_with("```") {
+            in_code = !in_code;
+            continue;
+        }
+        let line = line.trim();
+        if in_code && let Some(rest) = line.strip_prefix("ferrule-cli ") {
+            let rest = rest.split(" #").next().unwrap_or(rest);
+            out.push(rest.split_whitespace().map(String::from).collect());
+        }
+    }
+    out
+}
+
+#[test]
+fn every_command_the_skill_shows_is_one_the_cli_accepts() {
+    let examples = skill_examples();
+    for args in &examples {
+        let ok = matches!(args.first().map(String::as_str), Some("--help" | "--version")) || parse(args).is_ok();
+        assert!(ok, "the skill shows a command the CLI rejects: ferrule-cli {}", args.join(" "));
+    }
+    for cmd in ["scan", "list", "doctor", "enable", "disable", "install"] {
+        assert!(examples.iter().any(|a| a[0] == cmd), "the skill never shows `ferrule-cli {cmd}`");
+    }
+    for write in ["enable", "disable", "install"] {
+        assert!(
+            examples.iter().any(|a| a[0] == write && a.iter().any(|x| x == "--dry-run")),
+            "the skill never shows {write} with --dry-run"
+        );
+    }
+}
+
+#[test]
+fn the_skill_has_a_name_and_a_when_to_use_description() {
+    let text = include_str!("../../skills/ferrule/SKILL.md").replace("\r\n", "\n");
+    let front = text.strip_prefix("---\n").and_then(|t| t.split("\n---\n").next()).expect("frontmatter");
+    assert!(front.lines().any(|l| l == "name: ferrule"), "{front}");
+    let desc = front.lines().find_map(|l| l.strip_prefix("description: ")).expect("description");
+    assert!(desc.starts_with("Use when"), "{desc}");
+    assert!(desc.len() <= 1024);
+}
+
+#[test]
+fn install_dry_run_says_which_harnesses_would_refuse() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    fs::create_dir_all(c.home.join(".claude")).unwrap();
+    let src = source_skill(&t, "csv-cleaner");
+    let out = go(&c, &["install", src.to_str().unwrap(), "--harness", "claude-code", "--harness", "codex", "--dry-run", "--json"]);
+    assert_eq!(out.code, EXIT_ISSUES, "a dry run that would end in exit 1 says so: {}", out.stdout);
+    let v = json(&out);
+    let checks = v["harnessChecks"].as_array().unwrap();
+    assert_eq!(checks[0]["harnessId"], "claude-code");
+    assert_eq!(checks[0]["ok"], true);
+    assert_eq!(checks[1]["harnessId"], "codex");
+    assert_eq!(checks[1]["ok"], false);
+    assert!(checks[1]["error"].as_str().unwrap().contains("does not look installed"));
+    let text = go(&c, &["install", src.to_str().unwrap(), "--harness", "codex", "--dry-run"]);
+    assert!(text.stdout.contains("does not look installed"), "{}", text.stdout);
+    assert!(!c.home.join(".codex").exists());
+}

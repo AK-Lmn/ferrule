@@ -77,12 +77,18 @@ ferrule-cli install owner/repo --skill skills/pdf --harness claude-code --harnes
 
 `enable`, `disable` and `install` go through the same checks as the app. They will not overwrite a different skill with the same name, turn off a skill whose only copy sits in that harness, or create a harness folder for a tool that is not installed. Add `--dry-run` to run those checks and see what would change without changing anything. A skill can be named as in `list`, or by its full folder path when two skills share a name.
 
+The repo also holds an agent skill, [`skills/ferrule`](skills/ferrule/SKILL.md), that teaches Claude Code, Codex and other agents to use `ferrule-cli`: read first, dry-run every change, and ask before making it. Install it with Ferrule:
+
+```powershell
+ferrule-cli install AK-Lmn/ferrule --harness claude-code
+```
+
 Add `--json` for output a script can parse. Every JSON reply has `"schema": 1`, and fields are only ever added to it. Exit codes:
 
 | Code | Meaning |
 | --- | --- |
 | 0 | Done, nothing wrong. |
-| 1 | `doctor` found something to fix, or `install` could not turn the skill on in every harness you named. |
+| 1 | `doctor` found something to fix, or `install` (or its dry run) could not turn the skill on in every harness you named. |
 | 2 | The command line was wrong. |
 | 3 | Ferrule could not run, for example because its settings file is not valid JSON. |
 | 4 | The change was refused or failed. The message says why, and what if anything changed. |

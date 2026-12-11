@@ -48,7 +48,8 @@ scan, list and doctor never change a file.
 
 Exit codes:
   0  done, nothing wrong
-  1  doctor found something to fix, or install could not turn the skill on in every harness
+  1  doctor found something to fix, or install (or its dry run) could not turn the skill on
+     in every harness
   2  the command line was wrong
   3  Ferrule could not run (for example, its settings file is not valid JSON)
   4  the change was refused or failed. The message says why, and what if anything changed";
@@ -509,14 +510,21 @@ fn install(defs: &[HarnessDef], saved: &Settings, ctx: &Context, req: installer:
             .iter()
             .filter(|s| req.subpath.as_deref().is_none_or(|sub| s.subpath == sub))
             .collect();
+        let checks: Vec<(&String, Option<String>)> =
+            req.harness_ids.iter().map(|id| (id, manage::check_harness(defs, id).err())).collect();
+        let code = if checks.iter().all(|(_, e)| e.is_none()) { EXIT_OK } else { EXIT_ISSUES };
         if as_json {
-            return Outcome::ok(print(json!({
+            let harness_checks: Vec<Value> =
+                checks.iter().map(|(id, e)| json!({ "harnessId": id, "ok": e.is_none(), "error": e })).collect();
+            let body = json!({
                 "schema": SCHEMA,
                 "dryRun": true,
                 "source": preview.source,
                 "skills": skills,
                 "harnesses": req.harness_ids,
-            })));
+                "harnessChecks": harness_checks,
+            });
+            return Outcome { code, stdout: print(body), stderr: String::new() };
         }
         let mut out = format!("From {}:\n", preview.source);
         for s in &skills {
@@ -526,8 +534,14 @@ fn install(defs: &[HarnessDef], saved: &Settings, ctx: &Context, req: installer:
         if skills.len() > 1 && req.subpath.is_none() {
             out.push_str("More than one skill: pick one with --skill <subpath>.\n");
         }
-        out.push_str(&format!("Would install into {} and turn it on in: {}\n", shared.display(), req.harness_ids.join(", ")));
-        return Outcome::ok(out);
+        out.push_str(&format!("Would install into {} and turn it on in:\n", shared.display()));
+        for (id, e) in &checks {
+            match e {
+                None => out.push_str(&format!("  {id}\n")),
+                Some(e) => out.push_str(&format!("  not {id}: {e}\n")),
+            }
+        }
+        return Outcome { code, stdout: out, stderr: String::new() };
     }
     let paths = installer::Paths { shared_dir: shared, ledger: &ctx.ledger, sources: &ctx.sources };
     let result = match installer::install(&fetch, defs, &req, &paths) {

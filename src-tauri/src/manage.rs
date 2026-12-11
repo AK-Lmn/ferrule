@@ -35,8 +35,8 @@ pub struct EnablePlan {
     pub already_on: bool,
 }
 
-/// Every check `enable` makes, without touching the disk.
-pub fn plan_enable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<EnablePlan, String> {
+/// Whether `harness_id` can take a skill at all: it has a skills folder and its tool is installed.
+pub fn check_harness<'a>(defs: &'a [HarnessDef], harness_id: &str) -> Result<(&'a HarnessDef, &'a PathBuf), String> {
     let def = find(defs, harness_id)?;
     let dir = skills_dir(def)?;
     // Only fill in the skills folder of a harness that is really there. Never create its config folder.
@@ -45,6 +45,12 @@ pub fn plan_enable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Re
     {
         return Err(format!("{} does not look installed: {} is missing", def.display_name, marker.display()));
     }
+    Ok((def, dir))
+}
+
+/// Every check `enable` makes, without touching the disk.
+pub fn plan_enable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<EnablePlan, String> {
+    let (def, dir) = check_harness(defs, harness_id)?;
     if !skill_id.join("SKILL.md").is_file() {
         return Err(format!("{} is not a skill folder (no SKILL.md)", skill_id.display()));
     }
