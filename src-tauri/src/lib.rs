@@ -67,9 +67,7 @@ async fn get_settings_view() -> Result<settings::SettingsView, String> {
 #[tauri::command]
 async fn save_settings(settings: Settings) -> Result<(), String> {
     let home = home()?;
-    let registry = harness::registry(&home);
-    let ids: Vec<&str> = registry.iter().map(|d| d.id.as_str()).collect();
-    settings::save(&settings::default_path(&home), &settings, &ids)
+    settings::save(&settings::default_path(&home), &settings, &harness::registry(&home))
 }
 
 /// Turns a skill on in one harness. Returns the link mode actually used.

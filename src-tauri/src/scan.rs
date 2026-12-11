@@ -279,6 +279,30 @@ mod tests {
     }
 
     #[test]
+    fn a_harness_the_user_added_is_scanned_only_once_its_folder_exists() {
+        use crate::harness::{apply_settings, registry};
+        use crate::settings::Settings;
+        let home = TempDir::new().unwrap();
+        let dir = home.path().join("zed-skills");
+        let mut s = Settings { shared_dir: "S".into(), ..Settings::default() };
+        s.custom_harnesses.push(crate::settings::CustomHarness {
+            id: "custom-zed".into(),
+            display_name: "Zed".into(),
+            skills_dir: dir.to_string_lossy().into_owned(),
+            link_mode: LinkMode::Junction,
+        });
+        let before = scan_defs(apply_settings(registry(home.path()), &s));
+        assert!(!info(&before, "custom-zed").detected);
+        assert!(!dir.exists(), "scanning must not create the folder");
+
+        write_skill(&dir, "notes", "notes", "n");
+        let after = scan_defs(apply_settings(registry(home.path()), &s));
+        assert!(info(&after, "custom-zed").detected);
+        assert_eq!(info(&after, "custom-zed").skill_count, 1);
+        assert!(after.skills.iter().any(|k| k.name == "notes"));
+    }
+
+    #[test]
     fn result_serializes_camel_case() {
         let home = TempDir::new().unwrap();
         write_skill(&home.path().join(".claude/skills"), "a", "a", "a");

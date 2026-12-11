@@ -17,6 +17,25 @@ pub struct Settings {
     pub harness_overrides: BTreeMap<String, String>,
     /// Harness id -> link mode, replacing the registry default.
     pub link_mode_overrides: BTreeMap<String, LinkMode>,
+    /// Harnesses the user added by pointing at a folder. Shown after the built-in ones.
+    pub custom_harnesses: Vec<CustomHarness>,
+}
+
+/// A harness the user added: a name and the folder its skills live in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomHarness {
+    /// `custom-` plus lowercase letters, digits and dashes, so it can never clash with a built-in id.
+    pub id: String,
+    pub display_name: String,
+    pub skills_dir: String,
+    pub link_mode: LinkMode,
+}
+
+fn valid_custom_id(id: &str) -> bool {
+    id.strip_prefix("custom-").is_some_and(|rest| {
+        !rest.is_empty() && rest.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    })
 }
 
 /// Where the settings file lives: `%APPDATA%\Ferrule\settings.json`.
@@ -49,7 +68,8 @@ fn check_absolute(what: &str, value: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn validate(settings: &Settings, known_harnesses: &[&str]) -> Result<(), String> {
+fn validate(settings: &Settings, registry: &[crate::harness::HarnessDef]) -> Result<(), String> {
+    let known_harnesses: Vec<&str> = registry.iter().map(|d| d.id.as_str()).collect();
     check_absolute("The shared skills folder", &settings.shared_dir)?;
     for (id, dir) in &settings.harness_overrides {
         if !known_harnesses.contains(&id.as_str()) {
@@ -69,6 +89,39 @@ fn validate(settings: &Settings, known_harnesses: &[&str]) -> Result<(), String>
                 return Err(format!("{id_a} and {id_b} cannot use the same skills folder ({dir_a})"));
             }
         }
+    }
+    validate_custom(settings, registry)
+}
+
+fn validate_custom(settings: &Settings, registry: &[crate::harness::HarnessDef]) -> Result<(), String> {
+    // Every folder Ferrule already uses, with the name to show if a custom harness picks it.
+    let mut taken: Vec<(String, String)> = vec![("the shared skills folder".into(), settings.shared_dir.clone())];
+    for d in registry {
+        let dir = match settings.harness_overrides.get(&d.id) {
+            Some(dir) => Some(dir.clone()),
+            None => d.skills_dir.as_ref().map(|p| p.to_string_lossy().into_owned()),
+        };
+        if let Some(dir) = dir {
+            taken.push((d.display_name.clone(), dir));
+        }
+    }
+    let mut ids = std::collections::HashSet::new();
+    for c in &settings.custom_harnesses {
+        if !valid_custom_id(&c.id) {
+            return Err(format!("{:?} is not a valid id for a harness you add", c.id));
+        }
+        if !ids.insert(c.id.as_str()) {
+            return Err(format!("two harnesses you added share the id {}", c.id));
+        }
+        let name = c.display_name.trim();
+        if name.is_empty() {
+            return Err("A harness you add needs a name.".into());
+        }
+        check_absolute(&format!("The skills folder for {name}"), &c.skills_dir)?;
+        if let Some((owner, _)) = taken.iter().find(|(_, dir)| crate::ledger::same_path(dir, &c.skills_dir)) {
+            return Err(format!("{name} cannot use the same skills folder as {owner} ({})", c.skills_dir));
+        }
+        taken.push((name.to_string(), c.skills_dir.clone()));
     }
     Ok(())
 }
@@ -109,8 +162,8 @@ pub fn view(settings: Settings, home: &Path) -> SettingsView {
 }
 
 /// Checks `settings` and writes it atomically.
-pub fn save(path: &Path, settings: &Settings, known_harnesses: &[&str]) -> Result<(), String> {
-    validate(settings, known_harnesses)?;
+pub fn save(path: &Path, settings: &Settings, registry: &[crate::harness::HarnessDef]) -> Result<(), String> {
+    validate(settings, registry)?;
     let json = serde_json::to_string_pretty(settings).map_err(|e| format!("cannot serialize settings: {e}"))?;
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
@@ -130,7 +183,13 @@ mod tests {
     use std::fs;
     use tempfile::TempDir;
 
-    const IDS: &[&str] = &["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"];
+    fn reg() -> Vec<crate::harness::HarnessDef> {
+        crate::harness::registry(Path::new("C:/home"))
+    }
+
+    fn custom(id: &str, name: &str, dir: &str) -> CustomHarness {
+        CustomHarness { id: id.into(), display_name: name.into(), skills_dir: dir.into(), link_mode: LinkMode::Junction }
+    }
 
     fn abs(t: &TempDir, name: &str) -> String {
         t.path().join(name).to_string_lossy().into_owned()
@@ -158,7 +217,7 @@ mod tests {
         let mut s = valid(&t);
         s.harness_overrides.insert("codex".into(), abs(&t, "my-codex"));
         s.link_mode_overrides.insert("opencode".into(), LinkMode::Copy);
-        save(&path, &s, IDS).unwrap();
+        save(&path, &s, &reg()).unwrap();
         assert_eq!(load(&path, Path::new("H")).unwrap(), s);
     }
 
@@ -195,7 +254,7 @@ mod tests {
     fn save_creates_the_parent_folder_and_leaves_no_temp_file() {
         let t = TempDir::new().unwrap();
         let path = t.path().join("deep").join("er").join("settings.json");
-        save(&path, &valid(&t), IDS).unwrap();
+        save(&path, &valid(&t), &reg()).unwrap();
         let names: Vec<_> = fs::read_dir(path.parent().unwrap()).unwrap().map(|e| e.unwrap().file_name()).collect();
         assert_eq!(names.len(), 1, "found {names:?}");
     }
@@ -206,7 +265,7 @@ mod tests {
         let path = t.path().join("settings.json");
         for bad in ["", "   ", "skills", "..\\skills"] {
             let s = Settings { shared_dir: bad.into(), ..Settings::default() };
-            assert!(save(&path, &s, IDS).is_err(), "accepted {bad:?}");
+            assert!(save(&path, &s, &reg()).is_err(), "accepted {bad:?}");
         }
         assert!(!path.exists());
     }
@@ -216,7 +275,7 @@ mod tests {
         let t = TempDir::new().unwrap();
         let mut s = valid(&t);
         s.harness_overrides.insert("codex".into(), "relative/path".into());
-        assert!(save(&t.path().join("settings.json"), &s, IDS).is_err());
+        assert!(save(&t.path().join("settings.json"), &s, &reg()).is_err());
     }
 
     #[test]
@@ -224,20 +283,20 @@ mod tests {
         let t = TempDir::new().unwrap();
         let mut s = valid(&t);
         s.harness_overrides.insert("nope".into(), abs(&t, "x"));
-        assert!(save(&t.path().join("a.json"), &s, IDS).is_err());
+        assert!(save(&t.path().join("a.json"), &s, &reg()).is_err());
         let mut s = valid(&t);
         s.link_mode_overrides.insert("nope".into(), LinkMode::Copy);
-        assert!(save(&t.path().join("b.json"), &s, IDS).is_err());
+        assert!(save(&t.path().join("b.json"), &s, &reg()).is_err());
     }
 
     #[test]
     fn a_rejected_save_leaves_the_old_file_untouched() {
         let t = TempDir::new().unwrap();
         let path = t.path().join("settings.json");
-        save(&path, &valid(&t), IDS).unwrap();
+        save(&path, &valid(&t), &reg()).unwrap();
         let before = fs::read_to_string(&path).unwrap();
         let bad = Settings { shared_dir: "relative".into(), ..Settings::default() };
-        assert!(save(&path, &bad, IDS).is_err());
+        assert!(save(&path, &bad, &reg()).is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), before);
     }
 
@@ -247,11 +306,81 @@ mod tests {
         let path = t.path().join("settings.json");
         let mut s = valid(&t);
         s.link_mode_overrides.insert("codex".into(), LinkMode::Copy);
-        save(&path, &s, IDS).unwrap();
+        save(&path, &s, &reg()).unwrap();
         let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert!(v["sharedDir"].is_string());
         assert_eq!(v["linkModeOverrides"]["codex"], "copy");
         assert!(v["harnessOverrides"].is_object());
+    }
+
+    // ---- harnesses the user adds ----
+
+    #[test]
+    fn a_custom_harness_round_trips() {
+        let t = TempDir::new().unwrap();
+        let path = t.path().join("settings.json");
+        let mut s = valid(&t);
+        s.custom_harnesses.push(custom("custom-zed", "Zed", &abs(&t, "zed-skills")));
+        save(&path, &s, &reg()).unwrap();
+        assert_eq!(load(&path, Path::new("H")).unwrap(), s);
+    }
+
+    #[test]
+    fn an_old_settings_file_has_no_custom_harnesses() {
+        let t = TempDir::new().unwrap();
+        let path = t.path().join("settings.json");
+        fs::write(&path, r#"{ "sharedDir": "C:\\store" }"#).unwrap();
+        assert!(load(&path, Path::new("H")).unwrap().custom_harnesses.is_empty());
+    }
+
+    #[test]
+    fn a_custom_id_must_be_custom_dash_lowercase() {
+        let t = TempDir::new().unwrap();
+        for bad in ["codex", "zed", "custom-", "custom-Zed", "custom-z d", "custom-../x"] {
+            let mut s = valid(&t);
+            s.custom_harnesses.push(custom(bad, "Zed", &abs(&t, "z")));
+            assert!(save(&t.path().join("s.json"), &s, &reg()).is_err(), "accepted id {bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_custom_harness_needs_a_name_and_a_full_path() {
+        let t = TempDir::new().unwrap();
+        let mut s = valid(&t);
+        s.custom_harnesses.push(custom("custom-a", "  ", &abs(&t, "a")));
+        assert!(save(&t.path().join("a.json"), &s, &reg()).is_err());
+        let mut s = valid(&t);
+        s.custom_harnesses.push(custom("custom-a", "A", "relative/skills"));
+        assert!(save(&t.path().join("b.json"), &s, &reg()).is_err());
+    }
+
+    #[test]
+    fn two_custom_harnesses_cannot_share_an_id() {
+        let t = TempDir::new().unwrap();
+        let mut s = valid(&t);
+        s.custom_harnesses.push(custom("custom-a", "A", &abs(&t, "a")));
+        s.custom_harnesses.push(custom("custom-a", "A again", &abs(&t, "b")));
+        assert!(save(&t.path().join("s.json"), &s, &reg()).is_err());
+    }
+
+    #[test]
+    fn a_custom_folder_cannot_be_one_ferrule_already_uses() {
+        let t = TempDir::new().unwrap();
+        let built_in = reg().into_iter().find(|d| d.id == "claude-code").unwrap().skills_dir.unwrap();
+        let cases = [
+            ("built-in default", built_in.to_string_lossy().into_owned()),
+            ("override", abs(&t, "my-codex")),
+            ("shared folder", abs(&t, "shared")),
+            ("another custom harness", abs(&t, "taken")),
+        ];
+        for (what, dir) in cases {
+            let mut s = valid(&t);
+            s.harness_overrides.insert("codex".into(), abs(&t, "my-codex"));
+            s.custom_harnesses.push(custom("custom-first", "First", &abs(&t, "taken")));
+            s.custom_harnesses.push(custom("custom-second", "Second", &dir));
+            let err = save(&t.path().join("s.json"), &s, &reg());
+            assert!(err.is_err(), "a custom folder equal to the {what} was accepted");
+        }
     }
 
     // ---- settings view ----
@@ -304,7 +433,7 @@ mod tests {
         let mut s = valid(&t);
         s.harness_overrides.insert("codex".into(), abs(&t, "same"));
         s.harness_overrides.insert("opencode".into(), abs(&t, "same").to_uppercase() + "/");
-        let err = save(&t.path().join("settings.json"), &s, IDS).unwrap_err();
+        let err = save(&t.path().join("settings.json"), &s, &reg()).unwrap_err();
         assert!(err.contains("codex") && err.contains("opencode"), "got: {err}");
         assert!(!t.path().join("settings.json").exists());
     }

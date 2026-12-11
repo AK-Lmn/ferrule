@@ -120,6 +120,20 @@ pub fn apply_settings(mut defs: Vec<HarnessDef>, settings: &crate::settings::Set
             def.link_mode = *mode;
         }
     }
+    for c in &settings.custom_harnesses {
+        let dir = PathBuf::from(&c.skills_dir);
+        defs.push(HarnessDef {
+            id: c.id.clone(),
+            display_name: c.display_name.trim().to_string(),
+            // The folder is its own install marker: the harness shows as found only once the folder exists.
+            install_marker: Some(dir.clone()),
+            skills_dir: Some(dir),
+            legacy_dirs: vec![],
+            supports_hooks: HookSupport::No,
+            link_mode: c.link_mode,
+            note: Some("Added by you in Settings.".into()),
+        });
+    }
     defs
 }
 
@@ -391,6 +405,31 @@ pub(crate) mod tests {
             }),
         );
         assert!(out.iter().find(|d| d.id == "paseo").unwrap().skills_dir.is_some());
+    }
+
+    #[test]
+    fn a_custom_harness_is_added_after_the_built_in_ones() {
+        let out = apply_settings(
+            defs(),
+            &settings_with(|s| {
+                s.custom_harnesses.push(crate::settings::CustomHarness {
+                    id: "custom-zed".into(),
+                    display_name: "Zed".into(),
+                    skills_dir: "D:/zed/skills".into(),
+                    link_mode: LinkMode::Copy,
+                });
+            }),
+        );
+        assert_eq!(out.len(), defs().len() + 1);
+        let z = out.last().unwrap();
+        assert_eq!(z.id, "custom-zed");
+        assert_eq!(z.display_name, "Zed");
+        assert_eq!(z.skills_dir, Some(PathBuf::from("D:/zed/skills")));
+        assert_eq!(z.install_marker, Some(PathBuf::from("D:/zed/skills")), "found only when its own folder exists");
+        assert!(z.legacy_dirs.is_empty());
+        assert_eq!(z.link_mode, LinkMode::Copy);
+        assert_eq!(z.supports_hooks, HookSupport::No);
+        assert!(z.note.is_some());
     }
 
     #[test]
