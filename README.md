@@ -61,6 +61,19 @@ One small program, `ferrule-hook.exe`, does the matching for both Claude Code an
 
 Description sharpening edits a `SKILL.md`, so it shows you the change first, saves a backup before writing, and can put the old description back. It only uses keywords you wrote yourself.
 
+## Command line
+
+The installer also puts `ferrule-cli.exe` next to the app, so you or an agent can read the library from a terminal:
+
+```powershell
+ferrule-cli scan            # each harness, whether it is on this PC, and how many skills it has
+ferrule-cli list            # every skill and the harnesses it is on
+ferrule-cli list --harness codex
+ferrule-cli doctor          # broken deployments, duplicate skills and unreadable folders
+```
+
+Add `--json` for output a script can parse. Every JSON reply has `"schema": 1`, and fields are only ever added to it. These commands only read; none of them changes a file. The exit code is 0 when all is well, 1 when `doctor` finds something to fix, 2 for a mistyped command and 3 when Ferrule cannot run, for example because its settings file is not valid JSON.
+
 ## What Ferrule writes
 
 Nothing changes until you ask. Scanning and previewing only read files. When you do ask, Ferrule writes to these places:
@@ -88,7 +101,7 @@ To build the executables:
 pnpm tauri build --no-bundle
 ```
 
-This writes `ferrule.exe` and `ferrule-hook.exe` to `src-tauri/target/release`. Keep them in the same folder, because the Auto screen refuses to switch anything on if it cannot find the hook next to the app. A cold release build takes several minutes.
+This writes `ferrule.exe`, `ferrule-hook.exe` and `ferrule-cli.exe` to `src-tauri/target/release`. Keep them in the same folder, because the Auto screen refuses to switch anything on if it cannot find the hook next to the app. A cold release build takes several minutes.
 
 To build the Windows installer, which carries the hook:
 

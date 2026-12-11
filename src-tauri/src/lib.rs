@@ -1,4 +1,5 @@
 pub mod auto;
+pub mod cli;
 pub mod autoconf;
 pub mod detail;
 pub mod drift;
