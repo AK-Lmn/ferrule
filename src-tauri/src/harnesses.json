@@ -7,7 +7,8 @@
     "supportsHooks": "yes",
     "linkMode": "junction",
     "note": null,
-    "installMarker": ".claude"
+    "installMarker": ".claude",
+    "source": "Checked on a real Windows 11 install."
   },
   {
     "id": "codex",
@@ -17,7 +18,8 @@
     "supportsHooks": "best-effort",
     "linkMode": "junction",
     "note": "Also reads the shared .agents folder.",
-    "installMarker": ".codex"
+    "installMarker": ".codex",
+    "source": "Checked on a real Windows 11 install."
   },
   {
     "id": "opencode",
@@ -27,17 +29,87 @@
     "supportsHooks": "best-effort",
     "linkMode": "junction",
     "note": null,
-    "installMarker": ".config/opencode"
+    "installMarker": ".config/opencode",
+    "source": "Checked on a real Windows 11 install."
   },
   {
     "id": "antigravity",
     "displayName": "Antigravity",
     "skillsDir": ".gemini/config/skills",
-    "legacyDirs": [".gemini/antigravity/skills"],
+    "legacyDirs": [
+      ".gemini/antigravity/skills"
+    ],
     "supportsHooks": "no",
     "linkMode": "copy",
     "note": "Ignores junctions, so skills must be real copies.",
-    "installMarker": ".gemini"
+    "installMarker": ".gemini",
+    "source": "Checked on a real Windows 11 install."
+  },
+  {
+    "id": "cursor",
+    "displayName": "Cursor",
+    "skillsDir": ".cursor/skills",
+    "legacyDirs": [],
+    "supportsHooks": "no",
+    "linkMode": "junction",
+    "note": "Also reads the shared .agents folder.",
+    "installMarker": ".cursor",
+    "source": "https://cursor.com/docs/skills"
+  },
+  {
+    "id": "gemini-cli",
+    "displayName": "Gemini CLI",
+    "skillsDir": ".gemini/skills",
+    "legacyDirs": [],
+    "supportsHooks": "no",
+    "linkMode": "junction",
+    "note": "Also reads the shared .agents folder, which wins when both hold a skill of the same name.",
+    "installMarker": ".gemini",
+    "source": "https://geminicli.com/docs/cli/skills/"
+  },
+  {
+    "id": "github-copilot",
+    "displayName": "GitHub Copilot",
+    "skillsDir": ".copilot/skills",
+    "legacyDirs": [],
+    "supportsHooks": "no",
+    "linkMode": "junction",
+    "note": "Also reads the shared .agents folder. Copilot in VS Code reads the Claude Code folder too.",
+    "installMarker": ".copilot",
+    "source": "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills"
+  },
+  {
+    "id": "amp",
+    "displayName": "Amp",
+    "skillsDir": ".config/agents/skills",
+    "legacyDirs": [],
+    "supportsHooks": "no",
+    "linkMode": "junction",
+    "note": "Its folder is .config/agents, not the shared .agents folder, which it also reads.",
+    "installMarker": ".config/amp",
+    "source": "https://ampcode.com/docs/customize/skills"
+  },
+  {
+    "id": "roo",
+    "displayName": "Roo Code",
+    "skillsDir": ".roo/skills",
+    "legacyDirs": [],
+    "supportsHooks": "no",
+    "linkMode": "junction",
+    "note": "Also reads the shared .agents folder.",
+    "installMarker": ".roo",
+    "source": "https://roocodeinc.github.io/Roo-Code/features/skills"
+  },
+  {
+    "id": "kilo",
+    "displayName": "Kilo Code",
+    "skillsDir": ".kilo/skills",
+    "legacyDirs": [],
+    "supportsHooks": "no",
+    "linkMode": "junction",
+    "note": "Also reads .kilocode/skills and the shared .agents folder.",
+    "installMarker": ".kilo",
+    "source": "https://kilo.ai/docs/agent-behavior/skills"
   },
   {
     "id": "paseo",
@@ -47,7 +119,8 @@
     "supportsHooks": "no",
     "linkMode": "junction",
     "note": "No global skills folder. It reads .agents/skills inside each project.",
-    "installMarker": ".paseo"
+    "installMarker": ".paseo",
+    "source": "Checked on a real Windows 11 install."
   },
   {
     "id": "agents",
@@ -56,7 +129,8 @@
     "legacyDirs": [],
     "supportsHooks": "no",
     "linkMode": "junction",
-    "note": "Open convention read by Codex and Paseo.",
-    "installMarker": ""
+    "note": "Open convention read by Codex, Paseo and most other agents, including Goose and Windsurf.",
+    "installMarker": "",
+    "source": "Checked on a real Windows 11 install."
   }
 ]

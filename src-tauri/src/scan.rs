@@ -137,7 +137,7 @@ mod tests {
     fn empty_home_reports_every_harness_undetected() {
         let home = TempDir::new().unwrap();
         let r = scan_all(home.path());
-        assert_eq!(r.harnesses.len(), 6);
+        assert_eq!(r.harnesses.len(), registry(home.path()).len());
         assert!(r.harnesses.iter().all(|h| !h.detected && h.skill_count == 0 && h.error.is_none()));
         assert!(r.skills.is_empty());
         assert!(r.duplicates.is_empty());

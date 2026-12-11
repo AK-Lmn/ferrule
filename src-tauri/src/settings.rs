@@ -261,7 +261,8 @@ mod tests {
         let home = TempDir::new().unwrap();
         let v = view(Settings::default(), home.path());
         let ids: Vec<&str> = v.harnesses.iter().map(|h| h.id.as_str()).collect();
-        assert_eq!(ids, ["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"]);
+        let all: Vec<String> = crate::harness::registry(home.path()).into_iter().map(|d| d.id).collect();
+        assert_eq!(ids, all);
         let claude = v.harnesses.iter().find(|h| h.id == "claude-code").unwrap();
         assert_eq!(claude.default_skills_dir.as_deref(), Some(home.path().join(".claude").join("skills").to_str().unwrap()));
         assert_eq!(claude.default_link_mode, LinkMode::Junction);

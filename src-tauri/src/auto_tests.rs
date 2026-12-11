@@ -64,10 +64,11 @@ fn every_harness_is_listed_with_an_honest_reason() {
     let fx = Fx::new();
     let v = fx.view();
     let ids: Vec<&str> = v.harnesses.iter().map(|h| h.id.as_str()).collect();
-    assert_eq!(ids, ["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"]);
+    let all: Vec<String> = crate::harness::registry(std::path::Path::new("H")).into_iter().map(|d| d.id).collect();
+    assert_eq!(ids, all);
     let by = |id: &str| v.harnesses.iter().find(|h| h.id == id).unwrap();
     assert!(by("claude-code").can_enable && by("claude-code").blocker.is_none());
-    for id in ["codex", "antigravity", "paseo", "agents"] {
+    for id in ids.iter().filter(|id| !["claude-code", "opencode"].contains(id)) {
         assert!(!by(id).can_enable, "{id}");
         assert!(by(id).explain.to_lowercase().contains("own matching"), "{id}: {}", by(id).explain);
     }

@@ -54,6 +54,11 @@ struct Entry {
     #[serde(default)]
     note: Option<String>,
     install_marker: Option<String>,
+    /// Where the folders were checked: a link to the agent's docs, or a note that they were
+    /// checked on a real install.
+    #[serde(default)]
+    #[allow(dead_code)]
+    source: Option<String>,
 }
 
 /// Joins a `/`-separated path from the registry onto home. Refuses anything that could point
@@ -140,7 +145,13 @@ pub(crate) mod tests {
     #[test]
     fn lists_the_supported_harnesses_in_order() {
         let ids: Vec<_> = defs().into_iter().map(|d| d.id).collect();
-        assert_eq!(ids, ["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"]);
+        assert_eq!(
+            ids,
+            [
+                "claude-code", "codex", "opencode", "antigravity", "cursor", "gemini-cli", "github-copilot", "amp",
+                "roo", "kilo", "paseo", "agents"
+            ]
+        );
     }
 
     #[test]
@@ -148,7 +159,7 @@ pub(crate) mod tests {
         let mut ids: Vec<_> = defs().into_iter().map(|d| d.id).collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), 6);
+        assert_eq!(ids.len(), 12);
     }
 
     #[test]
@@ -164,6 +175,47 @@ pub(crate) mod tests {
             Some(Path::new("H").join(".gemini").join("config").join("skills"))
         );
         assert_eq!(get("agents").skills_dir, Some(Path::new("H").join(".agents").join("skills")));
+    }
+
+    /// Each new agent's global skills folder and the folder that shows it is installed,
+    /// as written in that agent's own docs. Each entry in harnesses.json names its source.
+    #[test]
+    fn added_agents_use_their_documented_folders() {
+        let h = |p: &str| Some(p.split('/').fold(PathBuf::from("H"), |acc, part| acc.join(part)));
+        let cases = [
+            ("cursor", "Cursor", ".cursor/skills", ".cursor"),
+            ("gemini-cli", "Gemini CLI", ".gemini/skills", ".gemini"),
+            ("github-copilot", "GitHub Copilot", ".copilot/skills", ".copilot"),
+            ("amp", "Amp", ".config/agents/skills", ".config/amp"),
+            ("roo", "Roo Code", ".roo/skills", ".roo"),
+            ("kilo", "Kilo Code", ".kilo/skills", ".kilo"),
+        ];
+        for (id, name, dir, marker) in cases {
+            let d = get(id);
+            assert_eq!(d.display_name, name);
+            assert_eq!(d.skills_dir, h(dir), "{id} skills folder");
+            assert_eq!(d.install_marker, h(marker), "{id} install marker");
+            assert_eq!(d.supports_hooks, HookSupport::No, "{id} has no Ferrule hook yet");
+        }
+    }
+
+    #[test]
+    fn no_two_harnesses_share_a_skills_folder() {
+        let mut dirs: Vec<_> = defs().into_iter().filter_map(|d| d.skills_dir).collect();
+        let n = dirs.len();
+        dirs.sort();
+        dirs.dedup();
+        assert_eq!(dirs.len(), n);
+    }
+
+    #[test]
+    fn every_bundled_harness_says_where_its_folders_were_checked() {
+        let v: serde_json::Value = serde_json::from_str(BUNDLED).unwrap();
+        for e in v.as_array().unwrap() {
+            let src = e["source"].as_str().unwrap_or("");
+            let checked = src.starts_with("https://") || src == "Checked on a real Windows 11 install.";
+            assert!(checked, "{} does not say where its folders were checked", e["id"]);
+        }
     }
 
     #[test]
@@ -362,7 +414,8 @@ pub(crate) mod tests {
                 s.harness_overrides.insert("ghost".into(), "D:/x".into());
             }),
         );
-        let ids: Vec<_> = out.iter().map(|d| d.id.as_str()).collect();
-        assert_eq!(ids, ["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"]);
+        let ids: Vec<_> = out.iter().map(|d| d.id.clone()).collect();
+        let before: Vec<_> = defs().into_iter().map(|d| d.id).collect();
+        assert_eq!(ids, before);
     }
 }
