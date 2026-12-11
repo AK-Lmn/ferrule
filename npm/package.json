@@ -1,6 +1,6 @@
 {
   "name": "@aklmnz/ferrule",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "description": "One window for every AI agent skill on your PC.",
   "type": "module",
   "bin": {
