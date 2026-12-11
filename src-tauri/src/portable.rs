@@ -119,7 +119,7 @@ pub fn plan(defs: &[HarnessDef], file: &ExportFile, skills: &[Skill], shared: &P
                 .harnesses
                 .iter()
                 .cloned()
-                .partition(|h| defs.iter().any(|d| d.id == h && available(d)));
+                .partition(|h| defs.iter().any(|d| d.id == *h && available(d)));
             let (action, harnesses) = match local_skill(&e.folder, skills, shared) {
                 Some(path) => {
                     let real = std::fs::canonicalize(&path).map(crate::scanner::strip_verbatim).unwrap_or(path);

@@ -1,10 +1,11 @@
 //! Where each agent harness keeps its skills, and how Ferrule should deploy into it.
-//! The folders and quirks were checked against real installs on Windows 11.
+//! The list itself lives in harnesses.json. Its folders and quirks were checked against real
+//! installs on Windows 11.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum HookSupport {
     Yes,
@@ -23,105 +24,94 @@ pub enum LinkMode {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HarnessDef {
-    pub id: &'static str,
-    pub display_name: &'static str,
+    pub id: String,
+    pub display_name: String,
     /// Global skills folder. `None` when the harness has no global folder.
     pub skills_dir: Option<PathBuf>,
     /// Old folders the harness no longer reads. Skills found here are flagged stale.
     pub legacy_dirs: Vec<PathBuf>,
     pub supports_hooks: HookSupport,
     pub link_mode: LinkMode,
-    pub note: Option<&'static str>,
+    pub note: Option<String>,
     /// Folder whose existence means the harness is installed. Ferrule never creates it.
     #[serde(skip)]
     pub install_marker: Option<PathBuf>,
 }
 
+/// The harness list that ships with Ferrule. Paths in it are relative to the home folder.
+pub const BUNDLED: &str = include_str!("harnesses.json");
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Entry {
+    id: String,
+    display_name: String,
+    skills_dir: Option<String>,
+    #[serde(default)]
+    legacy_dirs: Vec<String>,
+    supports_hooks: HookSupport,
+    link_mode: LinkMode,
+    #[serde(default)]
+    note: Option<String>,
+    install_marker: Option<String>,
+}
+
+/// Joins a `/`-separated path from the registry onto home. Refuses anything that could point
+/// outside home: absolute paths, drive letters, `..` and `.`. An empty path means home itself.
+fn under(home: &Path, rel: &str, id: &str) -> Result<PathBuf, String> {
+    let mut p = home.to_path_buf();
+    if rel.is_empty() {
+        return Ok(p);
+    }
+    for part in rel.split('/') {
+        if part.is_empty() || part == "." || part == ".." || part.contains([':', '\\']) {
+            return Err(format!("Harness {id}: the path {rel} must stay inside the home folder."));
+        }
+        p.push(part);
+    }
+    Ok(p)
+}
+
+/// Reads a harness list from JSON. Ids must be unique.
+pub fn parse(json: &str, home: &Path) -> Result<Vec<HarnessDef>, String> {
+    let entries: Vec<Entry> = serde_json::from_str(json).map_err(|e| format!("The harness list is not valid: {e}"))?;
+    let mut seen = std::collections::HashSet::new();
+    let mut defs = Vec::with_capacity(entries.len());
+    for e in entries {
+        if !seen.insert(e.id.clone()) {
+            return Err(format!("The harness id {} appears twice.", e.id));
+        }
+        let skills_dir = e.skills_dir.as_deref().map(|r| under(home, r, &e.id)).transpose()?;
+        let legacy_dirs = e.legacy_dirs.iter().map(|r| under(home, r, &e.id)).collect::<Result<_, _>>()?;
+        let install_marker = e.install_marker.as_deref().map(|r| under(home, r, &e.id)).transpose()?;
+        defs.push(HarnessDef {
+            id: e.id,
+            display_name: e.display_name,
+            skills_dir,
+            legacy_dirs,
+            supports_hooks: e.supports_hooks,
+            link_mode: e.link_mode,
+            note: e.note,
+            install_marker,
+        });
+    }
+    Ok(defs)
+}
+
 pub fn registry(home: &Path) -> Vec<HarnessDef> {
-    let skills = |parts: &[&str]| {
-        let mut p = home.to_path_buf();
-        p.extend(parts);
-        p.push("skills");
-        p
-    };
-    let at = |parts: &[&str]| {
-        let mut p = home.to_path_buf();
-        p.extend(parts);
-        Some(p)
-    };
-    vec![
-        HarnessDef {
-            id: "claude-code",
-            display_name: "Claude Code",
-            skills_dir: Some(skills(&[".claude"])),
-            legacy_dirs: vec![],
-            supports_hooks: HookSupport::Yes,
-            link_mode: LinkMode::Junction,
-            note: None,
-            install_marker: at(&[".claude"]),
-        },
-        HarnessDef {
-            id: "codex",
-            display_name: "Codex",
-            skills_dir: Some(skills(&[".codex"])),
-            legacy_dirs: vec![],
-            supports_hooks: HookSupport::BestEffort,
-            link_mode: LinkMode::Junction,
-            note: Some("Also reads the shared .agents folder."),
-            install_marker: at(&[".codex"]),
-        },
-        HarnessDef {
-            id: "opencode",
-            display_name: "OpenCode",
-            skills_dir: Some(skills(&[".config", "opencode"])),
-            legacy_dirs: vec![],
-            supports_hooks: HookSupport::BestEffort,
-            link_mode: LinkMode::Junction,
-            note: None,
-            install_marker: at(&[".config", "opencode"]),
-        },
-        HarnessDef {
-            id: "antigravity",
-            display_name: "Antigravity",
-            skills_dir: Some(skills(&[".gemini", "config"])),
-            legacy_dirs: vec![skills(&[".gemini", "antigravity"])],
-            supports_hooks: HookSupport::No,
-            link_mode: LinkMode::Copy,
-            note: Some("Ignores junctions, so skills must be real copies."),
-            install_marker: at(&[".gemini"]),
-        },
-        HarnessDef {
-            id: "paseo",
-            display_name: "Paseo",
-            skills_dir: None,
-            legacy_dirs: vec![],
-            supports_hooks: HookSupport::No,
-            link_mode: LinkMode::Junction,
-            note: Some("No global skills folder. It reads .agents/skills inside each project."),
-            install_marker: at(&[".paseo"]),
-        },
-        HarnessDef {
-            id: "agents",
-            display_name: "Shared (.agents)",
-            skills_dir: Some(skills(&[".agents"])),
-            legacy_dirs: vec![],
-            supports_hooks: HookSupport::No,
-            link_mode: LinkMode::Junction,
-            note: Some("Open convention read by Codex and Paseo."),
-            install_marker: Some(home.to_path_buf()),
-        },
-    ]
+    // The bundled file is checked by a test, so this cannot fail in a release build.
+    parse(BUNDLED, home).expect("the bundled harnesses.json is valid")
 }
 
 /// Applies the user's settings: custom skills folders and link modes replace registry defaults.
 pub fn apply_settings(mut defs: Vec<HarnessDef>, settings: &crate::settings::Settings) -> Vec<HarnessDef> {
     for def in &mut defs {
-        if let Some(dir) = settings.harness_overrides.get(def.id) {
+        if let Some(dir) = settings.harness_overrides.get(&def.id) {
             let dir = PathBuf::from(dir);
             def.install_marker = dir.parent().map(Path::to_path_buf);
             def.skills_dir = Some(dir);
         }
-        if let Some(mode) = settings.link_mode_overrides.get(def.id) {
+        if let Some(mode) = settings.link_mode_overrides.get(&def.id) {
             def.link_mode = *mode;
         }
     }
@@ -136,7 +126,7 @@ pub fn home_dir() -> Option<PathBuf> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn defs() -> Vec<HarnessDef> {
@@ -149,13 +139,13 @@ mod tests {
 
     #[test]
     fn lists_the_supported_harnesses_in_order() {
-        let ids: Vec<_> = defs().iter().map(|d| d.id).collect();
+        let ids: Vec<_> = defs().into_iter().map(|d| d.id).collect();
         assert_eq!(ids, ["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"]);
     }
 
     #[test]
     fn ids_are_unique() {
-        let mut ids: Vec<_> = defs().iter().map(|d| d.id).collect();
+        let mut ids: Vec<_> = defs().into_iter().map(|d| d.id).collect();
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), 6);
@@ -224,6 +214,62 @@ mod tests {
         assert!(v.get("skillsDir").is_some());
         let codex = serde_json::to_value(get("codex")).unwrap();
         assert_eq!(codex["supportsHooks"], "best-effort");
+    }
+
+    // ---- registry file ----
+
+    pub(crate) const FAKE: &str = r#"[{
+        "id": "fake", "displayName": "Fake Agent",
+        "skillsDir": ".fake/skills", "legacyDirs": [".fake/old/skills"],
+        "supportsHooks": "no", "linkMode": "junction",
+        "note": "Only for tests.", "installMarker": ".fake"
+    }]"#;
+
+    #[test]
+    fn a_registry_file_is_read_with_paths_under_home() {
+        let d = parse(FAKE, Path::new("H")).unwrap();
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].id, "fake");
+        assert_eq!(d[0].display_name, "Fake Agent");
+        assert_eq!(d[0].skills_dir, Some(Path::new("H").join(".fake").join("skills")));
+        assert_eq!(d[0].legacy_dirs, vec![Path::new("H").join(".fake").join("old").join("skills")]);
+        assert_eq!(d[0].install_marker, Some(Path::new("H").join(".fake")));
+        assert_eq!(d[0].supports_hooks, HookSupport::No);
+        assert_eq!(d[0].note.as_deref(), Some("Only for tests."));
+    }
+
+    #[test]
+    fn a_missing_folder_and_an_empty_marker_mean_none_and_home() {
+        let json = r#"[{"id":"x","displayName":"X","skillsDir":null,"legacyDirs":[],
+            "supportsHooks":"yes","linkMode":"copy","note":null,"installMarker":""}]"#;
+        let d = parse(json, Path::new("H")).unwrap();
+        assert_eq!(d[0].skills_dir, None);
+        assert_eq!(d[0].install_marker, Some(PathBuf::from("H")));
+    }
+
+    #[test]
+    fn duplicate_ids_are_refused() {
+        let one = FAKE.trim().trim_start_matches('[').trim_end_matches(']');
+        let err = parse(&format!("[{one},{one}]"), Path::new("H")).unwrap_err();
+        assert!(err.contains("fake"), "{err}");
+    }
+
+    #[test]
+    fn paths_that_leave_home_are_refused() {
+        for bad in ["../outside/skills", "C:/Windows/skills", "/etc/skills", "a/../../b"] {
+            let json = FAKE.replace(".fake/skills", bad);
+            assert!(parse(&json, Path::new("H")).is_err(), "{bad} should be refused");
+        }
+    }
+
+    #[test]
+    fn an_unknown_link_mode_is_refused() {
+        assert!(parse(&FAKE.replace("junction", "teleport"), Path::new("H")).is_err());
+    }
+
+    #[test]
+    fn the_bundled_file_parses() {
+        assert!(parse(BUNDLED, Path::new("H")).is_ok());
     }
 
     #[test]
@@ -316,7 +362,7 @@ mod tests {
                 s.harness_overrides.insert("ghost".into(), "D:/x".into());
             }),
         );
-        let ids: Vec<_> = out.iter().map(|d| d.id).collect();
+        let ids: Vec<_> = out.iter().map(|d| d.id.as_str()).collect();
         assert_eq!(ids, ["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"]);
     }
 }

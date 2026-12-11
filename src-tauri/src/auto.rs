@@ -60,7 +60,7 @@ fn claude_settings(home: &Path) -> PathBuf {
 }
 
 fn explain(def: &HarnessDef) -> String {
-    match def.id {
+    match def.id.as_str() {
         "claude-code" => "Claude Code runs a Ferrule hook on every prompt. A strong match loads the skill; a weaker one is only suggested.".into(),
         "opencode" => "Ferrule adds a small plugin to OpenCode's plugins folder. On each prompt it adds the text of a strongly matching skill for that prompt. Works with OpenCode 2; OpenCode 1 does not load it.".into(),
         "agents" => "This is a shared folder, not a program, so nothing runs prompts here. The harnesses that read it use their own matching of each skill's description.".into(),
@@ -80,7 +80,7 @@ pub fn view(defs: &[HarnessDef], home: &Path, dir: &Path, hook_exe: &Path) -> Au
                 id: def.id.to_string(),
                 display_name: def.display_name.to_string(),
                 support: def.supports_hooks,
-                switchable: is_switchable(def.id),
+                switchable: is_switchable(&def.id),
                 enabled: false,
                 can_enable: false,
                 blocker: None,
@@ -101,7 +101,7 @@ pub fn view(defs: &[HarnessDef], home: &Path, dir: &Path, hook_exe: &Path) -> Au
                 v.blocker = Some(format!("ferrule-hook.exe is missing next to Ferrule ({}). Reinstall Ferrule.", hook_exe.display()));
             }
             v.can_enable = v.blocker.is_none();
-            let flagged = cfg.harnesses.get(def.id).is_some_and(|h| h.enabled);
+            let flagged = cfg.harnesses.get(&def.id).is_some_and(|h| h.enabled);
             if def.id == "opencode" {
                 let config = def.install_marker.as_deref().unwrap_or(Path::new(""));
                 match opencode::status(config, hook_exe) {
@@ -133,18 +133,18 @@ fn is_switchable(id: &str) -> bool {
 
 /// Puts the harness's hook or plugin in place.
 fn install(def: &HarnessDef, home: &Path, hook_exe: &Path) -> Result<(), String> {
-    match def.id {
+    match def.id.as_str() {
         "opencode" => {
             let config = def.install_marker.as_deref().ok_or_else(|| format!("{} has no config folder.", def.display_name))?;
             opencode::enable(config, hook_exe)
         }
-        _ => hooks::enable(&claude_settings(home), &hooks::command_for(hook_exe, def.id)).map(|_| ()),
+        _ => hooks::enable(&claude_settings(home), &hooks::command_for(hook_exe, &def.id)).map(|_| ()),
     }
 }
 
 /// Takes the harness's hook or plugin out, leaving everything else as it was.
 fn uninstall(def: &HarnessDef, home: &Path) -> Result<(), String> {
-    match def.id {
+    match def.id.as_str() {
         "opencode" => match def.install_marker.as_deref() {
             Some(config) => opencode::disable(config),
             None => Ok(()),
@@ -155,7 +155,7 @@ fn uninstall(def: &HarnessDef, home: &Path) -> Result<(), String> {
 
 /// Switches auto-trigger on or off for a harness. Switching on again repairs an out-of-date hook.
 pub fn set_enabled(defs: &[HarnessDef], home: &Path, dir: &Path, hook_exe: &Path, id: &str, on: bool) -> Result<(), String> {
-    let def = defs.iter().find(|d| d.id == id).ok_or_else(|| format!("unknown harness {id:?}"))?;
+    let def = defs.iter().find(|d| d.id == *id).ok_or_else(|| format!("unknown harness {id:?}"))?;
     if !is_switchable(id) {
         return Err(format!("Auto-trigger cannot be switched on for {}. {}", def.display_name, explain(def)));
     }
@@ -190,7 +190,7 @@ pub fn sync(defs: &[HarnessDef], dir: &Path) -> Result<(), String> {
     let mut cfg = autoconf::load_config(dir)?;
     let mut changed = false;
     for (id, h) in cfg.harnesses.iter_mut() {
-        let Some(dir_now) = defs.iter().find(|d| d.id == id).and_then(|d| d.skills_dir.as_ref()) else { continue };
+        let Some(dir_now) = defs.iter().find(|d| d.id == *id).and_then(|d| d.skills_dir.as_ref()) else { continue };
         let now = dir_now.to_string_lossy().into_owned();
         if h.skills_dir != now {
             h.skills_dir = now;
@@ -205,7 +205,7 @@ pub fn sync(defs: &[HarnessDef], dir: &Path) -> Result<(), String> {
 
 /// What a prompt would do in a harness right now, with the saved rules. Works before auto-trigger is on.
 pub fn test_prompt(defs: &[HarnessDef], dir: &Path, id: &str, prompt: &str) -> Result<Vec<TestMatch>, String> {
-    let def = defs.iter().find(|d| d.id == id).ok_or_else(|| format!("unknown harness {id:?}"))?;
+    let def = defs.iter().find(|d| d.id == *id).ok_or_else(|| format!("unknown harness {id:?}"))?;
     let Some(skills_dir) = &def.skills_dir else { return Ok(Vec::new()) };
     let triggers = autoconf::load_triggers(dir)?;
     let skills = hookrun::scan(skills_dir, &triggers);

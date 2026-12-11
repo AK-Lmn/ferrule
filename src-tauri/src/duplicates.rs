@@ -77,7 +77,7 @@ pub fn resolve(defs: &[HarnessDef], keep: &Path, drop: &[PathBuf], paths: &Paths
     }
     let mut linked = Vec::new();
     for def in targets {
-        manage::enable_recorded(defs, &keep_real, def.id, &paths.ledger).map_err(|e| {
+        manage::enable_recorded(defs, &keep_real, &def.id, &paths.ledger).map_err(|e| {
             format!("removed the other copies but could not link the kept one into {}: {e}", def.display_name)
         })?;
         linked.push(def.id.to_string());

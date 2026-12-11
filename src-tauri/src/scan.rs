@@ -96,7 +96,7 @@ fn info_for(def: &HarnessDef, detected: bool, skill_count: usize, errors: Vec<St
         link_mode: def.link_mode,
         skill_count,
         error: (!errors.is_empty()).then(|| errors.join("; ")),
-        note: def.note.map(str::to_string),
+        note: def.note.clone(),
     }
 }
 
@@ -215,6 +215,18 @@ mod tests {
         assert!(p.detected);
         assert_eq!(p.skill_count, 0);
         assert!(p.error.is_none());
+    }
+
+    #[test]
+    fn a_harness_from_a_registry_file_is_scanned() {
+        let home = TempDir::new().unwrap();
+        write_skill(&home.path().join(".fake/skills"), "pdf", "pdf", "body");
+        let defs = crate::harness::parse(crate::harness::tests::FAKE, home.path()).unwrap();
+        let r = scan_defs(defs);
+        let f = info(&r, "fake");
+        assert!(f.detected);
+        assert_eq!(f.skill_count, 1);
+        assert!(r.skills.iter().any(|s| s.name == "pdf"));
     }
 
     #[test]

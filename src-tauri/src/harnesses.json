@@ -1,0 +1,62 @@
+[
+  {
+    "id": "claude-code",
+    "displayName": "Claude Code",
+    "skillsDir": ".claude/skills",
+    "legacyDirs": [],
+    "supportsHooks": "yes",
+    "linkMode": "junction",
+    "note": null,
+    "installMarker": ".claude"
+  },
+  {
+    "id": "codex",
+    "displayName": "Codex",
+    "skillsDir": ".codex/skills",
+    "legacyDirs": [],
+    "supportsHooks": "best-effort",
+    "linkMode": "junction",
+    "note": "Also reads the shared .agents folder.",
+    "installMarker": ".codex"
+  },
+  {
+    "id": "opencode",
+    "displayName": "OpenCode",
+    "skillsDir": ".config/opencode/skills",
+    "legacyDirs": [],
+    "supportsHooks": "best-effort",
+    "linkMode": "junction",
+    "note": null,
+    "installMarker": ".config/opencode"
+  },
+  {
+    "id": "antigravity",
+    "displayName": "Antigravity",
+    "skillsDir": ".gemini/config/skills",
+    "legacyDirs": [".gemini/antigravity/skills"],
+    "supportsHooks": "no",
+    "linkMode": "copy",
+    "note": "Ignores junctions, so skills must be real copies.",
+    "installMarker": ".gemini"
+  },
+  {
+    "id": "paseo",
+    "displayName": "Paseo",
+    "skillsDir": null,
+    "legacyDirs": [],
+    "supportsHooks": "no",
+    "linkMode": "junction",
+    "note": "No global skills folder. It reads .agents/skills inside each project.",
+    "installMarker": ".paseo"
+  },
+  {
+    "id": "agents",
+    "displayName": "Shared (.agents)",
+    "skillsDir": ".agents/skills",
+    "legacyDirs": [],
+    "supportsHooks": "no",
+    "linkMode": "junction",
+    "note": "Open convention read by Codex and Paseo.",
+    "installMarker": ""
+  }
+]

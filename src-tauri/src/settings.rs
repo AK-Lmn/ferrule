@@ -78,11 +78,11 @@ fn validate(settings: &Settings, known_harnesses: &[&str]) -> Result<(), String>
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HarnessSetting {
-    pub id: &'static str,
-    pub display_name: &'static str,
+    pub id: String,
+    pub display_name: String,
     pub default_skills_dir: Option<String>,
     pub default_link_mode: LinkMode,
-    pub note: Option<&'static str>,
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -260,7 +260,7 @@ mod tests {
     fn the_view_lists_every_harness_with_its_built_in_defaults() {
         let home = TempDir::new().unwrap();
         let v = view(Settings::default(), home.path());
-        let ids: Vec<&str> = v.harnesses.iter().map(|h| h.id).collect();
+        let ids: Vec<&str> = v.harnesses.iter().map(|h| h.id.as_str()).collect();
         assert_eq!(ids, ["claude-code", "codex", "opencode", "antigravity", "paseo", "agents"]);
         let claude = v.harnesses.iter().find(|h| h.id == "claude-code").unwrap();
         assert_eq!(claude.default_skills_dir.as_deref(), Some(home.path().join(".claude").join("skills").to_str().unwrap()));

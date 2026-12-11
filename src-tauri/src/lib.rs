@@ -68,7 +68,7 @@ async fn get_settings_view() -> Result<settings::SettingsView, String> {
 async fn save_settings(settings: Settings) -> Result<(), String> {
     let home = home()?;
     let registry = harness::registry(&home);
-    let ids: Vec<&str> = registry.iter().map(|d| d.id).collect();
+    let ids: Vec<&str> = registry.iter().map(|d| d.id.as_str()).collect();
     settings::save(&settings::default_path(&home), &settings, &ids)
 }
 
