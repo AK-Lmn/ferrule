@@ -63,16 +63,29 @@ Description sharpening edits a `SKILL.md`, so it shows you the change first, sav
 
 ## Command line
 
-The installer also puts `ferrule-cli.exe` next to the app, so you or an agent can read the library from a terminal:
+The installer also puts `ferrule-cli.exe` next to the app, so you or an agent can manage skills from a terminal:
 
 ```powershell
 ferrule-cli scan            # each harness, whether it is on this PC, and how many skills it has
 ferrule-cli list            # every skill and the harnesses it is on
 ferrule-cli list --harness codex
 ferrule-cli doctor          # broken deployments, duplicate skills and unreadable folders
+ferrule-cli enable pdf --harness claude-code --dry-run
+ferrule-cli disable pdf --harness claude-code
+ferrule-cli install owner/repo --skill skills/pdf --harness claude-code --harness codex
 ```
 
-Add `--json` for output a script can parse. Every JSON reply has `"schema": 1`, and fields are only ever added to it. These commands only read; none of them changes a file. The exit code is 0 when all is well, 1 when `doctor` finds something to fix, 2 for a mistyped command and 3 when Ferrule cannot run, for example because its settings file is not valid JSON.
+`enable`, `disable` and `install` go through the same checks as the app. They will not overwrite a different skill with the same name, turn off a skill whose only copy sits in that harness, or create a harness folder for a tool that is not installed. Add `--dry-run` to run those checks and see what would change without changing anything. A skill can be named as in `list`, or by its full folder path when two skills share a name.
+
+Add `--json` for output a script can parse. Every JSON reply has `"schema": 1`, and fields are only ever added to it. Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Done, nothing wrong. |
+| 1 | `doctor` found something to fix, or `install` could not turn the skill on in every harness you named. |
+| 2 | The command line was wrong. |
+| 3 | Ferrule could not run, for example because its settings file is not valid JSON. |
+| 4 | The change was refused or failed. The message says why, and what if anything changed. |
 
 ## What Ferrule writes
 

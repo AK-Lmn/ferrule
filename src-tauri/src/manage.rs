@@ -26,16 +26,27 @@ pub(crate) fn skill_md_hash(skill: &Path) -> Result<String, String> {
     Ok(Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Deploys the skill at `skill_id` (its real folder) into `harness_id`, in that harness's
-/// link mode. Safe to repeat: an existing deployment of the same skill is left alone.
-pub fn enable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<LinkMode, String> {
+/// What `enable` would do, worked out with the same checks and no writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnablePlan {
+    pub dest: PathBuf,
+    pub mode: LinkMode,
+    /// The same skill is already deployed there, so `enable` would change nothing.
+    pub already_on: bool,
+}
+
+/// Every check `enable` makes, without touching the disk.
+pub fn plan_enable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<EnablePlan, String> {
     let def = find(defs, harness_id)?;
     let dir = skills_dir(def)?;
     // Only fill in the skills folder of a harness that is really there. Never create its config folder.
-    if let Some(marker) = &def.install_marker {
-        if !marker.is_dir() {
-            return Err(format!("{} does not look installed: {} is missing", def.display_name, marker.display()));
-        }
+    if let Some(marker) = &def.install_marker
+        && !marker.is_dir()
+    {
+        return Err(format!("{} does not look installed: {} is missing", def.display_name, marker.display()));
+    }
+    if !skill_id.join("SKILL.md").is_file() {
+        return Err(format!("{} is not a skill folder (no SKILL.md)", skill_id.display()));
     }
     let name = skill_id
         .file_name()
@@ -48,7 +59,7 @@ pub fn enable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<
             _ => matches!((fs::canonicalize(&dest), fs::canonicalize(skill_id)), (Ok(a), Ok(b)) if a == b),
         };
         return if same {
-            Ok(linker::mode_of(kind))
+            Ok(EnablePlan { dest, mode: linker::mode_of(kind), already_on: true })
         } else {
             Err(format!(
                 "a different skill named {} already sits in {}. Rename or remove it first.",
@@ -57,7 +68,17 @@ pub fn enable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<
             ))
         };
     }
-    linker::link(skill_id, &dest, def.link_mode)
+    Ok(EnablePlan { dest, mode: def.link_mode, already_on: false })
+}
+
+/// Deploys the skill at `skill_id` (its real folder) into `harness_id`, in that harness's
+/// link mode. Safe to repeat: an existing deployment of the same skill is left alone.
+pub fn enable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<LinkMode, String> {
+    let plan = plan_enable(defs, skill_id, harness_id)?;
+    if plan.already_on {
+        return Ok(plan.mode);
+    }
+    linker::link(skill_id, &plan.dest, plan.mode)
 }
 
 /// `enable`, then writes the deployment to the ledger. A corrupt ledger stops it before anything changes.
@@ -142,6 +163,11 @@ fn locate(def: &HarnessDef, skill_id: &Path) -> Result<(PathBuf, Vec<PathBuf>), 
         return Err(not_deployed());
     }
     Ok((real, victims))
+}
+
+/// The deployments `disable` would remove, with the same checks and no writes.
+pub fn plan_disable(defs: &[HarnessDef], skill_id: &Path, harness_id: &str) -> Result<Vec<PathBuf>, String> {
+    locate(find(defs, harness_id)?, skill_id).map(|(_, victims)| victims)
 }
 
 /// Removes every deployment of the skill from `harness_id`. Returns how many were removed.

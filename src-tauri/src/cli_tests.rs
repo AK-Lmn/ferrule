@@ -8,7 +8,12 @@ use tempfile::TempDir;
 fn ctx(t: &TempDir) -> Context {
     let home = t.path().join("home");
     fs::create_dir_all(&home).unwrap();
-    Context { settings: t.path().join("appdata/settings.json"), ledger: t.path().join("appdata/deployments.json"), home }
+    Context {
+        settings: t.path().join("appdata/settings.json"),
+        ledger: t.path().join("appdata/deployments.json"),
+        sources: t.path().join("appdata/sources.json"),
+        home,
+    }
 }
 
 fn write_skill(dir: &Path, folder: &str, name: &str) -> PathBuf {
@@ -191,4 +196,223 @@ fn context_for_home_uses_the_app_files() {
     let c = Context::for_home(home);
     assert_eq!(c.settings, settings::default_path(home));
     assert_eq!(c.ledger, ledger::default_path(home));
+    assert_eq!(c.sources, crate::sources::default_path(home));
+}
+
+// ---- Write commands -------------------------------------------------------------------------
+
+/// A skill in the shared folder (`~/.skills`), on no harness yet, with Claude Code installed.
+fn shared_skill(c: &Context, name: &str) -> PathBuf {
+    fs::create_dir_all(c.home.join(".claude/skills")).unwrap();
+    write_skill(&c.home.join(".skills"), name, name)
+}
+
+fn ledger_records(c: &Context) -> Vec<Value> {
+    let v: Value = serde_json::from_str(&fs::read_to_string(&c.ledger).unwrap()).unwrap();
+    v["records"].as_array().unwrap().clone()
+}
+
+#[test]
+fn enable_dry_run_says_where_it_would_go_and_writes_nothing() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    shared_skill(&c, "pdf");
+    let out = go(&c, &["enable", "pdf", "--harness", "claude-code", "--dry-run", "--json"]);
+    assert_eq!(out.code, EXIT_OK, "{}", out.stderr);
+    let v = json(&out);
+    assert_eq!(v["schema"], 1);
+    assert_eq!(v["dryRun"], true);
+    assert_eq!(v["harnessId"], "claude-code");
+    assert_eq!(v["mode"], "junction");
+    assert_eq!(v["alreadyOn"], false);
+    assert!(v["dest"].as_str().unwrap().ends_with("pdf"));
+    assert!(!c.home.join(".claude/skills/pdf").exists());
+    assert!(!c.ledger.exists());
+}
+
+#[test]
+fn enable_links_the_skill_and_records_it() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    shared_skill(&c, "pdf");
+    let out = go(&c, &["enable", "pdf", "--harness", "claude-code", "--json"]);
+    assert_eq!(out.code, EXIT_OK, "{}", out.stderr);
+    assert_eq!(json(&out)["dryRun"], false);
+    assert!(c.home.join(".claude/skills/pdf/SKILL.md").exists());
+    let records = ledger_records(&c);
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["harnessId"], "claude-code");
+    // A second run finds it already on and changes nothing.
+    let again = json(&go(&c, &["enable", "pdf", "--harness", "claude-code", "--json"]));
+    assert_eq!(again["alreadyOn"], true);
+}
+
+#[test]
+fn enable_takes_a_full_skill_path_too() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    let dir = shared_skill(&c, "pdf");
+    let out = go(&c, &["enable", dir.to_str().unwrap(), "--harness", "claude-code", "--dry-run"]);
+    assert_eq!(out.code, EXIT_OK, "{}", out.stderr);
+    assert!(out.stdout.contains("Would turn on"), "{}", out.stdout);
+}
+
+#[test]
+fn enable_refuses_a_harness_that_is_not_installed() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    shared_skill(&c, "pdf");
+    for dry in [true, false] {
+        let mut args = vec!["enable", "pdf", "--harness", "codex"];
+        if dry {
+            args.push("--dry-run");
+        }
+        let out = go(&c, &args);
+        assert_eq!(out.code, EXIT_REFUSED, "dry={dry}");
+        assert!(out.stderr.contains("does not look installed"), "{}", out.stderr);
+    }
+    assert!(!c.home.join(".codex").exists());
+}
+
+#[test]
+fn enable_and_disable_need_a_skill_and_a_harness() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    shared_skill(&c, "pdf");
+    assert_eq!(go(&c, &["enable", "pdf"]).code, EXIT_USAGE);
+    assert_eq!(go(&c, &["enable", "--harness", "claude-code"]).code, EXIT_USAGE);
+    assert_eq!(go(&c, &["disable", "pdf"]).code, EXIT_USAGE);
+    let out = go(&c, &["enable", "nope", "--harness", "claude-code"]);
+    assert_eq!(out.code, EXIT_USAGE);
+    assert!(out.stderr.contains("nope"), "{}", out.stderr);
+}
+
+#[test]
+fn a_name_shared_by_two_skills_must_be_given_as_a_path() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    shared_skill(&c, "pdf");
+    write_skill(&c.home.join(".codex/skills"), "pdf-old", "pdf");
+    let out = go(&c, &["enable", "pdf", "--harness", "claude-code", "--dry-run"]);
+    assert_eq!(out.code, EXIT_USAGE);
+    assert!(out.stderr.contains("pdf-old"), "should list both paths: {}", out.stderr);
+}
+
+#[test]
+fn disable_dry_run_lists_what_it_would_remove() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    shared_skill(&c, "pdf");
+    assert_eq!(go(&c, &["enable", "pdf", "--harness", "claude-code"]).code, EXIT_OK);
+    let out = go(&c, &["disable", "pdf", "--harness", "claude-code", "--dry-run", "--json"]);
+    assert_eq!(out.code, EXIT_OK, "{}", out.stderr);
+    let v = json(&out);
+    assert_eq!(v["dryRun"], true);
+    assert_eq!(v["remove"].as_array().unwrap().len(), 1);
+    assert!(c.home.join(".claude/skills/pdf").exists());
+    assert_eq!(ledger_records(&c).len(), 1);
+}
+
+#[test]
+fn disable_removes_the_link_keeps_the_skill_and_updates_the_record() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    let shared = shared_skill(&c, "pdf");
+    go(&c, &["enable", "pdf", "--harness", "claude-code"]);
+    let out = go(&c, &["disable", "pdf", "--harness", "claude-code", "--json"]);
+    assert_eq!(out.code, EXIT_OK, "{}", out.stderr);
+    assert_eq!(json(&out)["removed"], 1);
+    assert!(!c.home.join(".claude/skills/pdf").exists());
+    assert!(shared.join("SKILL.md").exists());
+    assert!(ledger_records(&c).is_empty());
+}
+
+#[test]
+fn disable_refuses_to_delete_the_only_copy() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    let only = write_skill(&c.home.join(".claude/skills"), "notes", "notes");
+    for args in [vec!["disable", "notes", "--harness", "claude-code", "--dry-run"], vec!["disable", "notes", "--harness", "claude-code"]] {
+        let out = go(&c, &args);
+        assert_eq!(out.code, EXIT_REFUSED);
+        assert!(out.stderr.contains("only copy"), "{}", out.stderr);
+    }
+    assert!(only.join("SKILL.md").exists());
+}
+
+/// A skill folder outside the home, standing in for a download.
+fn source_skill(t: &TempDir, name: &str) -> PathBuf {
+    write_skill(&t.path().join("download"), name, name)
+}
+
+#[test]
+fn install_dry_run_shows_the_skill_and_copies_nothing() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    fs::create_dir_all(c.home.join(".claude/skills")).unwrap();
+    let src = source_skill(&t, "csv-cleaner");
+    let out = go(&c, &["install", src.to_str().unwrap(), "--harness", "claude-code", "--dry-run", "--json"]);
+    assert_eq!(out.code, EXIT_OK, "{}", out.stderr);
+    let v = json(&out);
+    assert_eq!(v["dryRun"], true);
+    assert_eq!(v["skills"][0]["name"], "csv-cleaner");
+    assert_eq!(v["skills"][0]["status"], "fresh");
+    assert_eq!(v["harnesses"], serde_json::json!(["claude-code"]));
+    assert!(!c.home.join(".skills").exists());
+    assert!(!c.home.join(".claude/skills/csv-cleaner").exists());
+}
+
+#[test]
+fn install_copies_into_the_shared_folder_and_links_it() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    fs::create_dir_all(c.home.join(".claude/skills")).unwrap();
+    let src = source_skill(&t, "csv-cleaner");
+    let out = go(&c, &["install", src.to_str().unwrap(), "--harness", "claude-code", "--json"]);
+    assert_eq!(out.code, EXIT_OK, "{}", out.stderr);
+    let v = json(&out);
+    assert_eq!(v["dryRun"], false);
+    assert_eq!(v["name"], "csv-cleaner");
+    assert_eq!(v["harnesses"][0]["ok"], true);
+    assert!(c.home.join(".skills/csv-cleaner/SKILL.md").exists());
+    assert!(c.home.join(".claude/skills/csv-cleaner/SKILL.md").exists());
+}
+
+#[test]
+fn install_reports_a_harness_that_could_not_take_it_with_exit_1() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    fs::create_dir_all(c.home.join(".claude/skills")).unwrap();
+    let src = source_skill(&t, "csv-cleaner");
+    let out = go(&c, &["install", src.to_str().unwrap(), "--harness", "claude-code", "--harness", "codex", "--json"]);
+    assert_eq!(out.code, EXIT_ISSUES, "{}", out.stdout);
+    let v = json(&out);
+    let codex = v["harnesses"].as_array().unwrap().iter().find(|h| h["harnessId"] == "codex").unwrap();
+    assert_eq!(codex["ok"], false);
+    assert!(c.home.join(".claude/skills/csv-cleaner").exists());
+}
+
+#[test]
+fn install_needs_a_source_and_a_harness() {
+    let t = TempDir::new().unwrap();
+    let c = ctx(&t);
+    let src = source_skill(&t, "csv-cleaner");
+    assert_eq!(go(&c, &["install"]).code, EXIT_USAGE);
+    assert_eq!(go(&c, &["install", src.to_str().unwrap()]).code, EXIT_USAGE);
+    assert_eq!(go(&c, &["install", src.to_str().unwrap(), "--harness", "nope"]).code, EXIT_USAGE);
+}
+
+#[test]
+fn dry_run_is_only_for_write_commands() {
+    let t = TempDir::new().unwrap();
+    assert_eq!(go(&ctx(&t), &["scan", "--dry-run"]).code, EXIT_USAGE);
+}
+
+#[test]
+fn help_documents_the_write_commands() {
+    let t = TempDir::new().unwrap();
+    let out = go(&ctx(&t), &["--help"]);
+    for word in ["enable", "disable", "install", "--dry-run", "4 "] {
+        assert!(out.stdout.contains(word), "help is missing {word}: {}", out.stdout);
+    }
 }
